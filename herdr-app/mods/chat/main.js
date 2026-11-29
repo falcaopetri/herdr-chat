@@ -27,7 +27,7 @@
 
 import { View, div } from "gpui-kit";
 import { fps_monitor } from "gpui-fps";
-import { v_flex, h_flex, Popup } from "gpui-base";
+import { v_flex, h_flex, Popup, InputState, Input } from "gpui-base";
 import { agents, appHome, closeOverlay, focused, hc, home, nextCommand, notify, openOverlay, panes, props, run, settings, setShared, shared, spaces, terminals, theme, updates, window as appWindow } from "herdr";
 import { modPanes, readDoc } from "./place.js";
 import { getDoc, hideHost, locate } from "./hostpane.js";
@@ -42,6 +42,7 @@ import { buildRows, cardLive, defaultOpen, groupCards } from "./rows.js";
 import { space } from "./space.js";
 import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLabels, widgetTray } from "./chrome.js";
 import { openFile } from "./files.js";
+import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
 import { exists as fileExists } from "fs/promises";
 import { resolveLink } from "./links.js";
 import { Composer } from "./composer.js";
@@ -899,7 +900,7 @@ export default class HerdrChat extends View {
     const draft = { text: this.composer.value.replace(/\s+$/, ""), images: this.composer.chips.map((c) => ({ path: c.path, size: c.size })) };
     const text = this.composer.message().replace(/\s+$/, "");
     const images = draft.images.map((c) => c.path);
-    if (!text.trim() && !images.length) return;
+    if (!text.trim() && !images.length && !this.quotes?.length) return;: quotes alone are sent
     const m = /^\/(\S+)\s*([\s\S]*)$/.exec(text.trim());
     // /reload on a host older than the install restarts the host, not just the agent.
     if (m?.[1] === "reload" && !images.length && this.updater.canRestart(this.conn.welcome)) {
@@ -916,6 +917,8 @@ export default class HerdrChat extends View {
         return;
       }
     }
+    const quotes = this.quotes ?? [];
+    this.quotes = []; this.replyPill = null; this.lastSelection = null;
     this.composer.clear();
     this.timeline.toBottom();
     // A failed send's draft goes back to the composer (a rejection after the host answered `pending`
@@ -924,14 +927,73 @@ export default class HerdrChat extends View {
     const sendTimeout = 90_000; // past the host's wait for a starting agent (2 × 30 s) and its 1.5 s for the reply
     cx.spawn(async (cx) => {
       try {
-        await this.req("send", { text, ...(images.length ? { images } : {}), mode }, cx, { timeout: sendTimeout });
+        await this.req("send", { text: formatQuotes(this.quoteItems(quotes), text), ...(images.length ? { images } : {}), mode }, cx, { timeout: sendTimeout });
+        for (const q of quotes) q.field.release();
       } catch (e) {
         this.toComposer(draft.text, draft.images);
+        this.quotes = [...quotes, ...(this.quotes ?? [])];
         this.editingQueued ??= editing;
         this.flash(`send: ${message(e)}${e instanceof NotTaken ? "" : " (it may have been sent)"}`, cx);
       }
       cx.notify();
     });
+  }
+
+  // Quote replies .
+  // replyPill: the Reply pill on screen {id, text, x, y} (x, y local to the timeline wrapper); lastSelection: the
+  // latest settled selection, kept when the selection clears so a press on the pill still finds it;
+  // timelineBounds: the wrapper's bounds, from its mouse events; quotes: the chips [{text, field}], field = that
+  // chip's comment InputState.
+  quoteSel(id, sel, src, cx) {
+    this.rawSel = sel ? pickQuote(src, sel) : null; // chat.copyraw
+    if (!sel) { if (this.replyPill?.id === id) { this.replyPill = null; cx.notify(); } return; } // cleared (lastSelection stays: a press may race it)
+    const text = pickQuote(src, sel);
+    if (!text) return;
+    const b = this.timelineBounds, p = sel.position;
+    this.replyPill = { id, text, x: p ? p.x - (b?.x ?? 0) : 24, y: p ? p.y - (b?.y ?? 0) : 24 };
+    this.lastSelection = this.replyPill;
+    cx.notify();
+  }
+
+  quoteAdd(cx) {
+    const q = this.lastSelection;
+    this.replyPill = null; this.lastSelection = null;
+    if (q && !(this.quotes ?? []).some((x) => x.text === q.text)) {
+      const field = InputState.new({ placeholder: "Comment (optional)" });
+      field.on("submit", (_e, cx) => { this.composer.focus(); cx.notify(); });
+      this.quotes = addQuote(this.quotes ?? [], { text: q.text, field });
+      field.focus(); // the comment is the next thing to type
+    } else this.composer.focus();
+    cx.notify();
+  }
+
+  // The chips as the format builder takes them: each quote with what was typed in its field.
+  quoteItems(quotes) { return quotes.map((q) => ({ text: q.text, comment: q.field.value() })); }
+
+  quoteButton(t) {
+    const b = this.replyPill;
+    if (!b) return [];
+    return [h_flex().id("quote-reply").absolute().left(Math.max(4, Math.round(b.x) - 20)).top(Math.max(4, Math.round(b.y) - 34)).h(26).px(10).items_center()
+      .rounded(13).bg(t.popover).border_1().border_color(t.input).text_size(12).text_color(t.foreground).cursor_pointer().shadow_md()
+      .hover((x) => x.bg(t.hover))
+      // On press, not click: the press that clears the selection must not remove the pill before it lands.
+      .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.quoteAdd(cx); })
+      // A press anywhere else (text, composer, sidebar) dismisses it, like clearing the selection does.
+      .on_mouse_down_out((_e, cx) => { this.replyPill = null; this.lastSelection = null; cx.notify(); })
+      .child("Reply")];
+  }
+
+  quoteChips(t) {
+    const q = this.quotes ?? [];
+    if (!q.length) return null;
+    return v_flex().w_full().gap(4).px(6).children(q.map((s, i) => v_flex().id(`quote-${i}`).gap(3).px(8).py(4).rounded(6).bg(t.hover)
+      .text_size(12).text_color(t.foreground)
+      .child(h_flex().gap(6).items_center()
+        .child(div().w(2).h(14).flex_none().bg(t.accent))
+        .child(div().flex_1().min_w(0).truncate().child(oneLine(s.text)))
+        .child(div().id(`quote-x-${i}`).px(4).cursor_pointer().text_color(t.dim)
+          .on_click((_e, cx) => { const [gone] = this.quotes.splice(i, 1); gone.field.release(); cx.notify(); }).child("\u2715")))
+      .child(Input.new(s.field).h(24).px(6).rounded(5).border_1().border_color(t.input).bg(t.background).text_size(12))));
   }
 
   abort(cx) {
@@ -1811,7 +1873,8 @@ export default class HerdrChat extends View {
       else this.log(`codesel: no code block ${key}`);
       return;
     }
-    if (c === "focus") this.focusInput(); else if (c.startsWith("toggle:")) this.toggle(c.slice(7), cx);
+    if (c === "copyraw") { if (this.rawSel) { cx.write_to_clipboard(this.rawSel); this.flash(`Copied ${this.rawSel.length} characters of Markdown`, cx); } }
+    else if (c === "focus") this.focusInput(); else if (c.startsWith("toggle:")) this.toggle(c.slice(7), cx);
     else if (c.startsWith("click:")) this.control(c.slice(6), cx);
     else if (c.startsWith("scroll:by:")) {
       const dy = Number(c.slice(10));
@@ -2242,6 +2305,7 @@ export default class HerdrChat extends View {
       copy: (id, text, cx) => this.copy(id, text, cx), copied: (id) => this.copiedAt.has(id),
       enlarge: (p, size, cx) => this.enlarge(p, size, cx), svgSize: (p) => this.svgSize(p), traceThumb: (p, w, h) => this.thumbsSeen?.add(p, w, h),
       openLink: (u, cx) => this.openLink(u, cx),
+      quoteSel: (id, sel, src, cx) => this.quoteSel(id, sel, src, cx),
       openFile: (p, line, cx) => this.openFile(p, line, cx), editResend: (it, cx) => this.editResend(it, cx),
       setHover: (id, on, cx) => this.setHover(id, on, cx), svgHover: this.svgHover ?? null,
       setSvgHover: (key, on, cx) => this.setSvgHover(key, on, cx), groupOpen: (id) => this.groups.get(id),
@@ -2312,7 +2376,7 @@ export default class HerdrChat extends View {
     const bottom = v_flex().id("chat-bottom").w_full().gap(8)
       .on_size_change((sz, cx) => { if (sz.height !== this.bottomH) { this.bottomH = sz.height; this.debug.mark(); } })
       .when(Boolean(s.dialog), (e) => e.child(this.dialog.view(s.dialog, s.dialogsPending, t, (k, v, cx) => this.answer(k, v, cx), c)))
-      .children([widgetTray(this, above, t), queueChips(this, s, t), planStrip(this, s, t)].filter(Boolean))
+      .children([widgetTray(this, above, t), queueChips(this, s, t), planStrip(this, s, t), this.quoteChips(t)].filter(Boolean))
       .child(composer)
       .children([widgetTray(this, below, t)].filter(Boolean))
       // The hint line, and the branch at its right end.
@@ -2339,7 +2403,11 @@ export default class HerdrChat extends View {
     });
     return this.hud(root
       .child(div().relative().flex_1().min_h(0).flex().flex_col()
+        .on_mouse_move((e, cx) => { this.timelineBounds = e.bounds ?? this.timelineBounds; })
+        .on_mouse_down("left", (e, cx) => { this.timelineBounds = e.bounds ?? this.timelineBounds; })
+        .on_scroll_wheel((_e, cx) => { if (this.replyPill) { this.replyPill = null; cx.notify(); } })
         .child(timeline)
+        .children(this.quoteButton(t))
         // Scrolled up: a band of background at the bottom edge, so ↓ Latest sits on it, never on text.
         .when(!this.timeline.sticky, (e) => e.child(div().absolute().bottom(0).left(0).right(0).h(16).bg(alpha(t.background, 0.92)))))
       // ↓ Latest sits on the timeline's bottom edge, over the gap above the composer, not the text.

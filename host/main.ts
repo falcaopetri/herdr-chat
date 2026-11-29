@@ -161,15 +161,11 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
   };
   term.onAbort = () => void chat.abort();
 
-  // Its chat's pane closed: its own hidden pane (and the tab) closes, then it exits (panewatch.ts).
-  // Only then is the chat closed: any other end (a restart, its kill, a take-over) leaves a composer
-  // that still holds the attachments.
+  // Its chat's pane closed: the host parks its own terminal and keeps running (panewatch.ts); its chat view
+  // comes back to it (a row click, cmd+shift+t). It ends by its kill or the row's x.
   const watch = terminalId
     ? new PaneWatch({ chat: chatId, terminal: terminalId, appHome: resolve(a.flags.get("app-home")?.[0] ?? appHomeOf(process.env, homedir())),
-        hc: process.env.HERDR_CHAT_HC || "hc", log, onGone: () => {
-          attachments.clear();
-          void exit(0);
-        } })
+        hc: process.env.HERDR_CHAT_HC || "hc", log })
     : null;
   const exit = async (code: number) => {
     if (shuttingDown) return;

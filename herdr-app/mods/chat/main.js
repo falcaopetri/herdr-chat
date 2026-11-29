@@ -447,7 +447,9 @@ export default class HerdrChat extends View {
     if (term?.parent) return false; // a sub-agent is its parent's: never restarted from here
     const label = term?.labels?.["herdr.tab"];
     const docTab = this.hide?.terminal === term?.address ? this.hide?.tab : null;
-    const tab = label || docTab;
+    // A parked host (no pane) is reattached, not restarted; its stale tab label is corrected below.
+    if (term && !this.hostPane()) this.keptAt = Date.now();
+    const tab = (this.keptAt && Date.now() - this.keptAt < 8000 && !docTab ? null : label) || docTab;
     if (!term || !tab || this.placeFrom !== "doc" || !this.place || tab === this.place.tab) return false;
     if (this.healing && Date.now() - this.healing.at < 15000) return false;
     this.healed = (this.healed ?? 0) + 1;
@@ -568,7 +570,7 @@ export default class HerdrChat extends View {
         h.errors = 0;
         // In the document, hidden: now its labels, so `hc ls` and every client agree where it is.
         // (A host labeled for another tab is healHost's.)
-        if (!term.labels?.["herdr.tab"] && !h.labeling) {
+        if (term.labels?.["herdr.tab"] !== this.place.tab && !h.labeling) { // also a stale label
           h.labeling = true;
           const { space, tab } = this.place;
           const r = await hc(["label", term.address, `herdr.space=${space}`, `herdr.tab=${tab}`]);
@@ -720,7 +722,7 @@ export default class HerdrChat extends View {
         if (runsHost(t) && (t.parent || t.labels?.["herdr-chat.role"] !== "host")) continue;
         let why = null;
         if (!runsHost(t)) why = `${t.address} is a shell restored in chat ${chat}'s host's place`;
-        else if (!chats.has(chat)) why = `orphan host ${t.address} (chat ${chat} has no pane)`;
+        // A host whose chat has no pane is a parked session (cmd+w), not an orphan: it keeps running.
         else {
           if (!registries.has(chat)) registries.set(chat, await readRegistry(chat));
           const host = registeredHost(registries.get(chat));

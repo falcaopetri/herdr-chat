@@ -63,9 +63,12 @@ around Herdr's own half-second reads of the document. If a Herdr version
 drops the flag, the chat falls back to a 0 px pane and says so once. The
 whole story: [research/split-glitch.md](research/split-glitch.md).
 
-Closing the chat's pane closes the tab: the host watches the layout document
-on herdr-core's event stream and, once its chat's pane is gone, closes its
-own pane and exits ([`host/panewatch.ts`](../../host/panewatch.ts)).
+Closing the chat's pane closes the tab but not the session: the host watches
+the layout document on herdr-core's event stream and, once its chat's pane is
+gone, parks its own terminal (`terminal.park`, then `hc keep`): the pane and
+the tab go, the host and its agent keep running, and the agent's row stays in
+the list ([`host/panewatch.ts`](../../host/panewatch.ts)). Opening the chat again
+(a row click, cmd+shift+t) reattaches to the same host, and the watch re-arms.
 Quitting the app doesn't change the document, so the host keeps running.
 
 ## Sub-agent chats

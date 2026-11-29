@@ -1,11 +1,12 @@
-// The host ends with its chat's pane. Closing the chat's pane leaves the
-// host's hidden pane in the tab: nothing drawn, a black tab until the host's
-// terminal ends. So the host watches the layout document ("herdr-app") on the
+// The host outlives its chat's pane, parked. Closing the chat's pane leaves the
+// host's hidden pane in the tab: nothing drawn, a black tab. So the host watches the layout document ("herdr-app") on the
 // core's event stream (`events.subscribe`, a `doc` event per change; one
 // `doc.get` each). Once it has seen its chat's pane, a document without it
-// means the chat closed: the host has the app close its own hidden pane (the
-// tab with it, when it's the tab's last), so the tab goes at once, then
-// exits. An app quit doesn't change the document: no event, the host lives
+// means the chat closed: the host has the app park its own terminal (its
+// pane, and the tab with it when it's the tab's last, go at once; the process
+// runs on, kept by the core) and waits: its row stays in the agents list, and
+// the watch re-arms when a chat view for the chat is back in the layout (a
+// click on the row, cmd+shift+t). An app quit doesn't change the document: no event, the host lives
 // on, and the chat reattaches when the app starts again.
 //
 // Never armed: a sub-agent's host (a parent, or not role=host: it has no pane
@@ -95,8 +96,8 @@ type Opts = {
   appHome: string;
   hc: string;
   log: (msg: string) => void;
-  /** The chat's pane is gone (its hidden pane already closed, when it had one): exit. */
-  onGone: () => void;
+  /** The chat's pane is gone (the host is parked, and keeps running). */
+  onGone?: () => void;
 };
 
 const HELLO = { jsonrpc: "2.0", id: 1, method: "hello", params: { generation: 1 } };
@@ -234,19 +235,17 @@ export class PaneWatch {
       return;
     }
     if (!this.armed) return;
-    this.stop();
-    // Its last pane: the tab goes (`pane.close` would ask to close the space when it's the space's last tab).
-    const [cmd, args] = w.host?.alone
-      ? ["tab.close", { id: w.host.tab, confirmed: true }]
-      : ["pane.close", { pane: w.host?.pane }];
+    this.armed = false; // stay alive, parked; armed again when the chat's pane is back
     if (w.host) {
+      // terminal.park takes the terminal's pane away (the tab with it when it's the last) and leaves it running; it
+      // turns the core's keep off, and a terminal with neither a pane nor keep is reaped: turn it on again.
       try {
-        await appDo(this.o.appHome, cmd, args);
-        this.o.log(`pane watch: the chat's pane closed: ${cmd} ${JSON.stringify(args)}`);
+        await appDo(this.o.appHome, "terminal.park", { terminal: this.o.terminal });
+        await new Promise<void>((done) => execFile(this.o.hc, ["keep", this.o.terminal], () => done()));
+        this.o.log("pane watch: the chat's pane closed: parked (the host keeps running)");
       } catch (e) {
-        this.o.log(`pane watch: the chat's pane closed; ${e instanceof Error ? e.message : e} (exiting: the pane goes with the terminal)`);
+        this.o.log(`pane watch: the chat's pane closed; ${e instanceof Error ? e.message : e} (the host keeps running)`);
       }
-    } else this.o.log("pane watch: the chat's pane closed (no pane of the host's): exiting");
-    this.o.onGone();
+    } else this.o.log("pane watch: the chat's pane closed (no pane of the host's): the host keeps running");
   }
 }

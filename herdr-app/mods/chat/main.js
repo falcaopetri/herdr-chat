@@ -900,7 +900,7 @@ export default class HerdrChat extends View {
     const draft = { text: this.composer.value.replace(/\s+$/, ""), images: this.composer.chips.map((c) => ({ path: c.path, size: c.size })) };
     const text = this.composer.message().replace(/\s+$/, "");
     const images = draft.images.map((c) => c.path);
-    if (!text.trim() && !images.length && !this.quotes?.length) return;: quotes alone are sent
+    if (!text.trim() && !images.length && !this.quotes?.length) return; // quotes alone are sent
     const m = /^\/(\S+)\s*([\s\S]*)$/.exec(text.trim());
     // /reload on a host older than the install restarts the host, not just the agent.
     if (m?.[1] === "reload" && !images.length && this.updater.canRestart(this.conn.welcome)) {
@@ -939,7 +939,7 @@ export default class HerdrChat extends View {
     });
   }
 
-  // Quote replies .
+  // Quote replies: the chips above the composer, sent with the message.
   // replyPill: the Reply pill on screen {id, text, x, y} (x, y local to the timeline wrapper); lastSelection: the
   // latest settled selection, kept when the selection clears so a press on the pill still finds it;
   // timelineBounds: the wrapper's bounds, from its mouse events; quotes: the chips [{text, field}], field = that

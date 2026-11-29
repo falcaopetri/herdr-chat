@@ -42,6 +42,8 @@ import { buildRows, cardLive, defaultOpen, groupCards } from "./rows.js";
 import { space } from "./space.js";
 import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLabels, widgetTray } from "./chrome.js";
 import { openFile } from "./files.js";
+import { exists as fileExists } from "fs/promises";
+import { resolveLink } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
 import { DialogCard } from "./dialogs.js";
@@ -1599,6 +1601,26 @@ export default class HerdrChat extends View {
     });
   }
 
+  // A link in message text (mine): a web address goes to the browser, a file path to the file viewer.
+  openLink(url, cx) {
+    const r = resolveLink(url, this.cwd ?? this.store.state.cwd ?? home(), home());
+    if (r.kind === "web") { cx.open_url(r.url); return; }
+    if (r.kind === "ignore") return;
+    const { path: p, abs, folder, file } = r;
+    cx.spawn(async (cx) => {
+      try {
+        if (!(await fileExists(abs))) { this.flash(`No such file: ${p}`, cx); return; }
+        const open = (shared("file-editor.openTabs") ?? {})[abs];
+        if (open?.tabId) { run("tab.select", { id: open.tabId }); return; }
+        const name = file.slice(file.lastIndexOf("/") + 1);
+        const space = this.place?.space;
+        run("tab.new", { name, ...(space ? { space } : {}), mod: "file-editor", props: { folder, file } });
+      } catch (e) {
+        this.flash(`open ${p}: ${message(e)}`, cx);
+      }
+    });
+  }
+
   // A file a tool touched, in an editor (files.js).
   openFile(path, line, cx) {
     const me = this.myPane();
@@ -2219,6 +2241,7 @@ export default class HerdrChat extends View {
       toggle: (id, cx) => this.toggle(id, cx), more: (id, cx) => this.more(id, cx),
       copy: (id, text, cx) => this.copy(id, text, cx), copied: (id) => this.copiedAt.has(id),
       enlarge: (p, size, cx) => this.enlarge(p, size, cx), svgSize: (p) => this.svgSize(p), traceThumb: (p, w, h) => this.thumbsSeen?.add(p, w, h),
+      openLink: (u, cx) => this.openLink(u, cx),
       openFile: (p, line, cx) => this.openFile(p, line, cx), editResend: (it, cx) => this.editResend(it, cx),
       setHover: (id, on, cx) => this.setHover(id, on, cx), svgHover: this.svgHover ?? null,
       setSvgHover: (key, on, cx) => this.setSvgHover(key, on, cx), groupOpen: (id) => this.groups.get(id),

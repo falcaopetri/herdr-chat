@@ -73,6 +73,7 @@ These are refined after the Claude and Codex research.
 | `images` | per model | yes | per model |
 | `cost` | yes | yes | no (tokens only) |
 | `tui` | yes | yes | yes |
+| `promptCacheTtlMs` (the footer's cache countdown) | null (per model and provider) | 5 min, 1 h once a request writes the 1-hour cache | null (no fixed lifetime) |
 
 What else differs, from each agent's own mechanism, not from the chat:
 

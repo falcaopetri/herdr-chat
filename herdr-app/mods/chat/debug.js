@@ -17,6 +17,7 @@ export class Debug {
     this.chat = chat;
     this.snapshot = snapshot;
     this.writes = 0;
+    this.onEnabled = onEnabled;
     cx.spawn(async () => {
       this.on = (await readTextFile(`${stateDir()}/debug/enabled`)) !== null;
       this.fps = (await readTextFile(`${stateDir()}/debug/fps`)) !== null; // the FPS HUD (gpui-fps) over the chat
@@ -28,6 +29,15 @@ export class Debug {
 
   mark() {
     this.dirty = true;
+  }
+
+  // The chat's /debug command: on or off for this open chat, no file and no restart. Turning it on starts
+  // the traces like the file does; a chat opened later still follows debug/enabled.
+  setOn(on) {
+    if (on === this.on) return;
+    this.on = on;
+    this.dirty = true;
+    if (on) this.onEnabled?.();
   }
 
   trace() {

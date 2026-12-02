@@ -113,6 +113,8 @@ export function footerControls(v, t, { width }) {
   }
   const extra = list.length - shown.length + (caps?.extensionUi === false ? 0 : v.hiddenStatuses().length);
   v.footerStatuses = { shown: shown.map((x) => x.key), extra }; // (the dump)
+  if (v.debug?.on) left.push(h_flex().id("chip-debug").flex_none().h(16).px(5).rounded(4).items_center().text_size(10.5).text_color(t.accent)
+    .border_1().border_color(t.accent).child("debug").tooltip("Debug on: /debug turns it off"));
   const right = [];
   const chips = shown.map((x) => {
     const short = [...x.text].length > STATUS_MAX ? [...x.text].slice(0, STATUS_MAX - 1).join("") + "…" : x.text;

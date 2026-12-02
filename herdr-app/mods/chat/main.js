@@ -47,6 +47,7 @@ import { exists as fileExists } from "fs/promises";
 import { resolveLink } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
+import { countUse, rankModels } from "./model-usage.js";
 import { DialogCard } from "./dialogs.js";
 import { Debug } from "./debug.js";
 
@@ -1340,7 +1341,8 @@ export default class HerdrChat extends View {
       try {
         const d = await this.req("models", {}, cx);
         const cur = this.store.state.model;
-        const models = [...(d?.models ?? [])].sort((a, b) => Number(Boolean(b.enabled)) - Number(Boolean(a.enabled)));
+        // Enabled first, then the models picked most often here (prefs.modelUses), then the agent's order.
+        const models = rankModels(d?.models ?? [], this.prefs.modelUses);
         const rows = (provider) => models.filter((m) => !provider || m.provider === provider)
           .map((m) => ({ value: `${m.provider}/${m.id}`, label: m.name || m.id, detail: `${m.provider}/${m.id}${m.enabled ? "" : " · not enabled"}`, current: cur && cur.provider === m.provider && cur.id === m.id, m }));
         // One tab per provider, after All, so a model is picked from one account at a
@@ -1349,6 +1351,8 @@ export default class HerdrChat extends View {
         const tabs = [{ label: "All", provider: null }, ...providers.map((p) => ({ label: modelTab(p), provider: p }))];
         const picker = new Picker("model", "Model", rows(null), (it, cx) => {
           this.closePicker(cx);
+          this.prefs.modelUses = countUse(this.prefs.modelUses, `${it.m.provider}/${it.m.id}`);
+          savePrefs(this.prefs);
           this.fire("set_model", { provider: it.m.provider, modelId: it.m.id }, cx);
         }, {
           hint: keyHint("model"),
@@ -2528,9 +2532,9 @@ function withProgram(argv, prog) {
 function loadPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem("herdr-chat.prefs") ?? "{}");
-    return { hiddenStatuses: Array.isArray(p.hiddenStatuses) ? p.hiddenStatuses : [], widgetsOpen: p.widgetsOpen ?? {} };
+    return { hiddenStatuses: Array.isArray(p.hiddenStatuses) ? p.hiddenStatuses : [], widgetsOpen: p.widgetsOpen ?? {}, modelUses: p.modelUses ?? {} };
   } catch {
-    return { hiddenStatuses: [], widgetsOpen: {} };
+    return { hiddenStatuses: [], widgetsOpen: {}, modelUses: {} };
   }
 }
 

@@ -43,6 +43,8 @@ export class DevinAdapter implements ProviderAdapter {
   readonly capabilities: Capabilities = {
     steer: false, followUp: true, thinkingLevels: [], permissions: true, permissionModes: [],
     extensionUi: false, compact: false, compactInstructions: false, rename: false, fork: false, images: false, cost: false, tui: true,
+    // Devin states no lifetime; taken to be 5 minutes, as Claude's default.
+    promptCacheTtlMs: 5 * 60 * 1000,
   };
   private opts: AdapterOptions;
   private proc: AcpProcess | null = null;

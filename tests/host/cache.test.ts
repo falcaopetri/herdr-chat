@@ -10,7 +10,7 @@ import { cacheChip, cacheLabel, cacheLeft } from "../../herdr-app/mods/chat/cach
 const MIN = 60_000;
 
 test("cache: every agent states its prompt cache's lifetime, or null when it has no fixed one", () => {
-  const want: Record<string, number | null> = { claude: 5 * MIN, pi: null, codex: null, agy: null };
+  const want: Record<string, number | null> = { claude: 5 * MIN, pi: null, codex: null, agy: null, devin: 5 * MIN };
   assert.deepEqual(Object.keys(PROVIDERS).sort(), Object.keys(want).sort(), "a new agent states its cache lifetime here too");
   for (const [id, f] of Object.entries(PROVIDERS)) {
     const caps = f.create({ cwd: "/", command: "true", args: [], log: () => {} }).capabilities;

@@ -75,6 +75,8 @@ These are refined after the Claude and Codex research.
 | `tui` | yes | yes | yes |
 | `promptCacheTtlMs` (the footer's cache countdown) | null (per model and provider) | 5 min, 1 h once a request writes the 1-hour cache | null (no fixed lifetime) |
 
+Devin (not in the table) sets `promptCacheTtlMs` to 5 min: it states no lifetime, so Claude's default is assumed.
+
 What else differs, from each agent's own mechanism, not from the chat:
 
 | | Pi | Claude Code | Codex |

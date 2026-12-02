@@ -84,6 +84,7 @@ test("devin: model and mode come from the agent's config options, and /resume li
     const c = h.client;
     await c.waitFor(idle, 10_000);
     assert.equal(c.state.permissionMode, "accept-edits");
+    assert.equal(c.state.capabilities.promptCacheTtlMs, 5 * 60_000, "the footer's cache chip gets Devin's lifetime");
     assert.deepEqual(c.state.capabilities.permissionModes.map((m: any) => m.id), ["accept-edits", "ask", "plan", "bypass"]);
     await c.req("send", { text: "hello there" });
     await c.waitFor(answered(/Echo: hello there/), 5000);

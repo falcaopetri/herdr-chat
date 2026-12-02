@@ -1082,7 +1082,9 @@ export default class HerdrChat extends View {
         continue;
       }
       const rel = this.cwd && p.startsWith(this.cwd + "/") ? p.slice(this.cwd.length + 1) : p;
-      text += (text && !/\s$/.test(text) ? " " : "") + `@${rel} `;
+      // A path with whitespace is quoted, @"my file.pdf": an unquoted mention ends at the first space.
+      const mention = /\s/.test(rel) ? `@"${rel}"` : `@${rel}`;
+      text += (text && !/\s$/.test(text) ? " " : "") + `${mention} `;
     }
     if (text !== this.composer.value) this.composer.set(text);
     this.composer.focus();

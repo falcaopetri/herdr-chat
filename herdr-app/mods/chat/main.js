@@ -38,7 +38,7 @@ import { Store } from "./store.js";
 import { Timeline } from "./timeline.js";
 import { lineOf, planProgress, row, samePlan } from "./cards.js";
 import { cacheChip } from "./cache.js";
-import { buildRows, cardLive, defaultOpen, groupCards } from "./rows.js";
+import { buildRows, cardLive, defaultOpen, groupCards, visible } from "./rows.js";
 import { space } from "./space.js";
 import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLabels, widgetTray } from "./chrome.js";
 import { openFile } from "./files.js";
@@ -2399,7 +2399,11 @@ export default class HerdrChat extends View {
           .when(notes.length > 0, (e) => e.child(v_flex().gap(2).children(notes.map((r) => row(r, c)))))))));
     }
     // The newest item the person has seen at the bottom: a newer one while scrolled up is "new" (the ↓ pill says so).
-    const tail = this.store.items.at(-1)?.id ?? null;
+    let tail = null; // the newest item drawn at the bottom (a sub-agent's step or a quiet notice draws nothing there)
+    for (let i = this.store.items.length - 1; i >= 0 && tail === null; i--) {
+      const it = this.store.items[i];
+      if (!it.parent && visible(it)) tail = it.id;
+    }
     if (this.timeline.sticky) this.tailSeen = tail;
     const fresh = !this.timeline.sticky && tail !== this.tailSeen;
     const timeline = this.timeline.view(rows, (r) => this.column(row(r, c)), {

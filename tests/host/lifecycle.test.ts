@@ -64,10 +64,11 @@ test("an autonomous run: adopted, labelled by its cause, retry and compaction in
     // The run starts 300 ms after Pi and is short: on a loaded machine it can be over before the
     // client connects (its first snapshot already idle). So the passing phases aren't waited for;
     // the run is checked by what it leaves: its items, and the host's statuses (from its start).
-    await c.waitFor((x) => idle(x) && x.items.some((i) => i.kind === "notice" && i.source === "compaction"), 10_000, "the run settled, compaction inside it");
+    await c.waitFor((x) => idle(x) && x.items.some((i) => i.kind === "notice" && i.source === "compaction" && /^Compacted/.test(i.text)), 10_000, "the run settled, compaction inside it");
     const kinds = c.items.map((i) => `${i.kind}:${i.source ?? i.customType ?? ""}`);
-    assert.deepEqual(kinds, ["notice:host", "custom:subagent-notify", "notice:retry", "assistant:", "notice:compaction"]);
-    const [cause, custom, retry, answer, compaction] = c.items;
+    assert.deepEqual(kinds, ["notice:host", "custom:subagent-notify", "notice:retry", "assistant:", "notice:compaction", "notice:compaction"]);
+    const [cause, custom, retry, answer, compactStart, compaction] = c.items;
+    assert.match(compactStart.text, /^Compacting the conversation/);
     assert.equal(cause.text, "Started by subagent-notify.");
     assert.match(custom.text, /Subagent t7 review finished/);
     assert.match(retry.text, /^Retry succeeded/);

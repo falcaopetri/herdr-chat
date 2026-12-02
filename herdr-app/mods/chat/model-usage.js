@@ -18,3 +18,10 @@ export function rankModels(models, uses = {}) {
 export function countUse(uses = {}, key) {
   return { ...uses, [key]: (uses[key] ?? 0) + 1 };
 }
+
+/** Two copies of the counts (two chats open, each with its own copy) merged by the larger count per key: counts only grow. */
+export function mergeUses(a = {}, b = {}) {
+  const out = { ...a };
+  for (const [k, n] of Object.entries(b)) out[k] = Math.max(out[k] ?? 0, n);
+  return out;
+}

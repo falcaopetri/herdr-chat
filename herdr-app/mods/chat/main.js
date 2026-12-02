@@ -47,7 +47,7 @@ import { exists as fileExists } from "fs/promises";
 import { resolveLink } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
-import { countUse, rankModels } from "./model-usage.js";
+import { countUse, mergeUses, rankModels } from "./model-usage.js";
 import { DialogCard } from "./dialogs.js";
 import { Debug } from "./debug.js";
 
@@ -1341,7 +1341,8 @@ export default class HerdrChat extends View {
       try {
         const d = await this.req("models", {}, cx);
         const cur = this.store.state.model;
-        // Enabled first, then the models picked most often here (prefs.modelUses), then the agent's order.
+        // Enabled first, then the models picked most often (prefs.modelUses, read now: another chat may have counted), then the agent's order.
+        this.prefs.modelUses = loadPrefs().modelUses;
         const models = rankModels(d?.models ?? [], this.prefs.modelUses);
         const rows = (provider) => models.filter((m) => !provider || m.provider === provider)
           .map((m) => ({ value: `${m.provider}/${m.id}`, label: m.name || m.id, detail: `${m.provider}/${m.id}${m.enabled ? "" : " · not enabled"}`, current: cur && cur.provider === m.provider && cur.id === m.id, m }));
@@ -2532,7 +2533,7 @@ function withProgram(argv, prog) {
 function loadPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem("herdr-chat.prefs") ?? "{}");
-    return { hiddenStatuses: Array.isArray(p.hiddenStatuses) ? p.hiddenStatuses : [], widgetsOpen: p.widgetsOpen ?? {}, modelUses: p.modelUses ?? {} };
+    return { hiddenStatuses: Array.isArray(p.hiddenStatuses) ? p.hiddenStatuses : [], widgetsOpen: p.widgetsOpen ?? {}, modelUses: p.modelUses && typeof p.modelUses === "object" ? p.modelUses : {} };
   } catch {
     return { hiddenStatuses: [], widgetsOpen: {}, modelUses: {} };
   }
@@ -2540,6 +2541,10 @@ function loadPrefs() {
 
 function savePrefs(p) {
   try {
+    // Each chat keeps its own copy of the prefs: the counts of the stored copy are merged in, so a chat that saves
+    // a widget toggle cannot undo the picks another chat counted (counts only grow).
+    const stored = loadPrefs();
+    p.modelUses = mergeUses(stored.modelUses, p.modelUses);
     localStorage.setItem("herdr-chat.prefs", JSON.stringify(p));
   } catch {}
 }

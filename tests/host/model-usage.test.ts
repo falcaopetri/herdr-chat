@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countUse, rankModels } from "../../herdr-app/mods/chat/model-usage.js";
+import { countUse, mergeUses, rankModels } from "../../herdr-app/mods/chat/model-usage.js";
 
 const m = (provider: string, id: string, enabled = true) => ({ provider, id, enabled });
 const ids = (list: { provider: string; id: string }[]) => list.map((x) => `${x.provider}/${x.id}`);
@@ -28,4 +28,9 @@ test("countUse adds one and leaves the given object alone", () => {
   assert.deepEqual(after, { "a/b": 3 });
   assert.deepEqual(before, { "a/b": 2 });
   assert.deepEqual(countUse(after, "c/d"), { "a/b": 3, "c/d": 1 });
+});
+
+test("mergeUses keeps the larger count of each model, so a stale copy cannot lower one", () => {
+  assert.deepEqual(mergeUses({ "a/b": 5, "c/d": 1 }, { "a/b": 3, "e/f": 2 }), { "a/b": 5, "c/d": 1, "e/f": 2 });
+  assert.deepEqual(mergeUses(undefined, { "a/b": 1 }), { "a/b": 1 });
 });

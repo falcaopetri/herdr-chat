@@ -17,6 +17,7 @@ import type { Command } from "./commands.ts";
 import { takeLock, releaseLock, readLock, pidAlive, processRuns, processStamp, readRegistry, servesChat } from "./registry.ts";
 import { ChatClient } from "./client.ts";
 import { FileIndex } from "./files.ts";
+import { matchModel } from "./models.ts";
 import { GitWatch } from "./git.ts";
 import type { GitState } from "./git.ts";
 import { SessionCatalog } from "./sessions.ts";
@@ -147,6 +148,8 @@ export type ChatOptions = {
    * for it to exit before the first start.
    */
   afterPid?: number | null;
+  /** The model to start on (`serve --model`): set once the agent first answers, before the chat is ready. */
+  startModel?: string | null;
   log: (msg: string) => void;
   onSessionFile?: (file: string | null) => void;
   onVersion?: (v: string | null) => void;
@@ -224,6 +227,7 @@ export class Chat {
 
   constructor(opts: ChatOptions) {
     this.opts = opts;
+    this.startModel = opts.startModel ?? null;
     this.adapter = opts.adapter;
     this.timeline = this.newTimeline();
     this.render = new Renderer(opts.imageDir ?? null, (id) => this.timeline.rawOutput.get(id), opts.log);
@@ -240,6 +244,9 @@ export class Chat {
     this.state.commands = this.menu();
     this.git = new GitWatch(opts.cwd, (git) => this.set({ git }), opts.log);
   }
+
+  /** The model still to set (opts.startModel). */
+  private startModel: string | null;
 
   /** The agent's own commands, from the last `commands()`. */
   private agentCommands: unknown = [];
@@ -578,8 +585,25 @@ export class Chat {
       this.runActive = true;
       this.adapter.watchRun?.();
     }
+    // Before the chat is ready, so a message waiting for it goes to this model.
+    await this.applyStartModel();
+    if (gen !== this.generation) return;
     if (this.state.phase === "starting") this.set({ phase: this.runActive || info.streaming ? "working" : "idle" });
     this.readyResolve?.();
+  }
+
+  /** The model the chat was opened on, tried once. One the agent refuses leaves its own, with a warning. */
+  private async applyStartModel(): Promise<void> {
+    const want = this.startModel;
+    if (!want) return;
+    this.startModel = null;
+    try {
+      const m = matchModel(await this.adapter.listModels().catch(() => []), want);
+      await this.setModel(m.provider, m.id);
+    } catch (e) {
+      this.opts.log(`--model ${want}: ${errText(e)}`);
+      this.notice("warning", `Could not start on the model "${want}": ${errText(e)}`);
+    }
   }
 
   /** History's user messages with their skills split off, as live ones are. */

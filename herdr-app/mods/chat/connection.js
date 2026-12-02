@@ -95,7 +95,7 @@ const START_MAX = 60000;
 export class NotTaken extends Error {}
 
 export class Connection {
-  // opts: {chat, cwd, attachOnly (never start a host), place: () => ({space, tab}) | null (a host starts only once the chat's tab is known), session, hostEnv, handOver ({pid, model, thinking} | null), onRecord(rec, cx), onChange(cx), log}
+  // opts: {chat, cwd, attachOnly (never start a host), place: () => ({space, tab}) | null (a host starts only once the chat's tab is known), session, hostEnv, goal, model (a new chat's), handOver ({pid, thinking} | null), onRecord(rec, cx), onChange(cx), log}
   constructor(opts) {
     this.o = opts;
     this.status = "connecting"; // connecting | starting | connected | reconnecting | stopped | failed
@@ -281,6 +281,8 @@ export class Connection {
     const env = { ...agent.env, ...(this.o.hostEnv ?? {}) };
     if (cfg.node) env.HERDR_CHAT_NODE = cfg.node;
     const session = this.o.session ?? entry?.sessionFile ?? null;
+    // What the chat is for: its props, else the registry's. On the terminal as a label for other mods to read.
+    const goal = this.o.goal ?? entry?.goal ?? null;
     const args = [
       // No --name: the registry and the herdr-chat.chat label identify it, and
       // Herdr's toasts then show the title the host sets (OSC 0). No herdr.*
@@ -289,12 +291,15 @@ export class Connection {
       // keepHostHidden). --keep: the core keeps it, as adoption would.
       "run", "--bg", "--json", "--keep", "--no-parent", "--cwd", this.o.cwd,
       "--label", `herdr-chat.chat=${this.o.chat}`, "--label", "herdr-chat.role=host",
+      ...(goal ? ["--label", `herdr-chat.goal=${goal}`] : []),
       "--", ...hostArgv(cfg, host, Object.entries(env).map(([k, v]) => `${k}=${v}`)), "serve", "--chat", this.o.chat, "--cwd", this.o.cwd, "--state-dir", stateDir(), "--app-home", appHome(), "--provider", provider,
       ...(session ? ["--session", session] : []),
-      // A Pi TUI this chat takes over: the host waits for its pid, then uses its model and
-      // thinking (only while that pid lives: a later restart of the chat ignores them).
+      ...(goal ? [`--goal=${goal}`] : []),
+      // The model a new chat starts on (the host ignores it once the chat has run).
+      ...(this.o.model ? ["--model", this.o.model] : []),
+      // A Pi TUI this chat takes over: the host waits for its pid, then uses its thinking
+      // (only while that pid lives: a later restart of the chat ignores it).
       ...(session && this.o.handOver?.pid ? ["--after-pid", String(this.o.handOver.pid),
-        ...(this.o.handOver.model ? ["--model", this.o.handOver.model] : []),
         ...(this.o.handOver.thinking ? ["--thinking", this.o.handOver.thinking] : [])] : []),
       // The agent's command and arguments (readConfig).
       ...(agent.command ? [`--${provider}`, agent.command] : []),

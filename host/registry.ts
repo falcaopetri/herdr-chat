@@ -17,6 +17,8 @@ export type RegistryEntry = {
   token: string;
   cwd: string;
   sessionFile: string | null;
+  /** What the chat is for, one line (`serve --goal`); a later host of the chat keeps it. */
+  goal?: string;
   terminal: string | null;
   startedAt: number;
   agentVersion: string | null;

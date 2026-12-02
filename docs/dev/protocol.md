@@ -50,9 +50,11 @@ The host writes `<stateDir>/chats/<chat>.json` with mode 0600:
 ```json
 { "v": 1, "chat": "c-1a2b3c4d", "pid": 4242, "port": 51234, "wsPort": 51235, "token": "<64 hex>",
   "cwd": "/abs/dir", "sessionFile": "/abs/x.jsonl" | null, "terminal": "t7" | null,
-  "startedAt": 1793700000000, "agentVersion": "1.5.0" | null }
+  "startedAt": 1793700000000, "agentVersion": "1.5.0" | null, "goal": "Review PR #12" }
 ```
 
+- `goal` is there only for a chat opened on one (`serve --goal=<text>`, one line):
+  a later host of the chat started without the flag keeps it.
 - `stateDir` is passed on the host command line (`--state-dir`). The mod uses
   `appHome() + "/data/herdr-chat"`.
 - **Atomic write:** write a temp file, then rename it over the old one.
@@ -462,6 +464,18 @@ ToolDetail +=
 - The registry records `provider`.
 - OSC 7501 reports `app=<provider>`.
 - The TUI hand-off argv comes from the adapter: `pi --session <f>`, `claude --resume <id>`, `codex resume <threadId>`.
+
+### A chat opened on a goal or a model
+
+A caller of `tab.new {mod: "chat", props: {chat, provider, cwd, goal?, model?}}` can say what the chat is for and what it starts on.
+
+- `goal`: one line. It names the chat (the tab, while nobody renamed it) ahead of the session's own name. The host is started
+  with `--goal=<text>`, keeps it in the registry, and its terminal carries the label `herdr-chat.goal` for other mods to read.
+  It is not sent to the agent.
+- `model`: `serve --model <id>`, applied on the chat's first start, before the chat is first `idle`, so a message waiting for
+  that goes to it. An id, `provider/id` or display name (case, spaces, dots and underscores don't count) of one of the agent's
+  models (`models`); anything else is passed to the agent as written. One it refuses leaves its own model, with a warning on the
+  transcript. A restart of the chat ignores the prop and keeps the chat's own choice.
 
 
 ### Built-in commands per provider (v3)

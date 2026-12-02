@@ -22,9 +22,10 @@ import { readChatConfig } from "./settings.ts";
 import { PaneWatch } from "./panewatch.ts";
 import { hostBuild } from "./build.ts";
 
-const USAGE = `herdr-chat-host serve   --chat <id> --cwd <dir> --state-dir <dir> [--provider pi] [--session <file>] [--after-pid <pid> [--model <provider/id>] [--thinking <level>]] [--app-home <dir>] [--<provider> <cmd>] [-- <agent args>]
+const USAGE = `herdr-chat-host serve   --chat <id> --cwd <dir> --state-dir <dir> [--provider pi] [--session <file>] [--goal=<text>] [--model <id>] [--after-pid <pid> [--thinking <level>]] [--app-home <dir>] [--<provider> <cmd>] [-- <agent args>]
   (--app-home: the Herdr app's home, whose app it asks to close its hidden pane once its chat's pane is gone; default $HERDR_APP_HOME, else ~/.config/herdr-app)
   (--provider defaults to the chat's registered provider, else pi; --pi <cmd> or HERDR_CHAT_PI picks the pi binary)
+  (--goal: what the chat is for, kept in its registry; --model: the model a new chat starts on, ignored once the chat has run)
 herdr-chat-host run     [--provider pi|claude|codex|agy|devin] [--session <file>] [--cwd <dir>] [-- <agent args>]
   (a sub-agent chat, for \`hc run\`: a fresh chat id, the app's state dir and the chat mod's config.json, labels its own terminal)
 herdr-chat-host tui-session --provider <id> --terminal <json> --cwd <dir> [--label <session>]
@@ -83,14 +84,16 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
   if (claimed.tookOver) log(`took over the claim of a host that died (pid ${claimed.tookOver.pid})`);
   const agentCommand = a.flags.get(provider)?.[0];
   // --after-pid: the Pi TUI this chat takes over (chat-menu's Continue as
-  // chat), waited for while it lives; --model provider/id and --thinking: the
-  // TUI's, applied once the agent is up. Only on the hand-over (this chat's
-  // first start, or that pid still alive): a restart of the chat later (its
-  // tab keeps the props) keeps the chat's own choices.
+  // chat), waited for while it lives; --thinking: the TUI's, applied once the
+  // agent is up. --model: the model the chat starts on (a caller's, or the
+  // TUI's). Both only on this chat's first start (or the hand-over, while that
+  // pid lives): a restart of the chat later (its tab keeps the props) keeps the
+  // chat's own choices.
   const afterPid = Number(a.flags.get("after-pid")?.[0]) || null;
   const handOver = Boolean(afterPid && session && (!previous || pidAlive(afterPid)));
-  const handModel = handOver ? a.flags.get("model")?.[0] ?? null : null;
+  const startModel = handOver || !previous ? a.flags.get("model")?.[0] ?? null : null;
   const handThinking = handOver ? a.flags.get("thinking")?.[0] ?? null : null;
+  const goal = a.flags.get("goal")?.[0]?.replace(/\s+/g, " ").trim() || previous?.goal;
   const token = randomBytes(32).toString("hex");
   const adapter = createAdapter(provider, { cwd, args: a.after, log, ...(agentCommand ? { command: agentCommand } : {}) });
   log(`serve chat=${chatId} cwd=${cwd} session=${session ?? "-"} provider=${provider} cmd=${agentCommand ?? "(default)"} pid=${process.pid}`);
@@ -103,7 +106,7 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
     provider,
     // A session of another provider can't be resumed by this one.
     sessionFile: session ?? (previous?.provider === provider ? previous?.sessionFile ?? null : null),
-    terminal: terminalId, startedAt, agentVersion: null, ...hostBuild(),
+    terminal: terminalId, startedAt, agentVersion: null, ...(goal ? { goal } : {}), ...hostBuild(),
   };
   // Only the chat's claim holder writes the registry: none after the claim is released.
   let holding = true;
@@ -129,6 +132,7 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
   const chat = new Chat({
     chat: chatId, cwd, session, adapter, terminal: terminalId, log,
     afterPid: handOver ? afterPid : null,
+    startModel,
     imageDir: join(stateDir, "images", chatId),
     attachments,
     stateDir,
@@ -223,12 +227,10 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
     for (const t0 = Date.now(); pidAlive(afterPid!) && Date.now() - t0 < waitMs; ) await new Promise((r) => setTimeout(r, 100));
   }
   chat.start(entry.sessionFile);
-  if (handModel || handThinking) {
+  if (handThinking) {
     void chat.whenReady().then(async () => {
       if (chat.state.phase === "conflict") return;
-      const slash = handModel?.indexOf("/") ?? -1;
-      if (handModel && slash > 0) await chat.setModel(handModel.slice(0, slash), handModel.slice(slash + 1)).catch((e) => log(`--model ${handModel}: ${e}`));
-      if (handThinking) await chat.setThinking(handThinking).catch((e) => log(`--thinking ${handThinking}: ${e}`));
+      await chat.setThinking(handThinking).catch((e) => log(`--thinking ${handThinking}: ${e}`));
     });
   }
 }

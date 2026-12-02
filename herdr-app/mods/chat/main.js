@@ -1,5 +1,5 @@
 // chat (the herdr-chat mod): an agent (Pi, Claude Code, Codex) as a native chat in a Herdr tab. A `tab.new {mod: "chat",
-// props: {chat, cwd}}` pane. It finds (or starts) the chat's herdr-chat-host in
+// props: {chat, cwd, provider?, session?, goal?, model?}}` pane. It finds (or starts) the chat's herdr-chat-host in
 // a herdr-core terminal whose pane sits in this tab, hidden (hostpane.js: the
 // tab and the agents list show the agent's status, nothing draws the host),
 // connects over TCP and renders the host's timeline. It never talks to Pi directly.
@@ -93,6 +93,7 @@ export default class HerdrChat extends View {
     this.peekMode = Boolean(p.peek);
     this.provider = p.provider ?? null; // an id of PROVIDERS; null: the registry's, else DEFAULT_PROVIDER
     this.cwd = p.cwd || null;
+    this.goal = String(p.goal ?? "").replace(/\s+/g, " ").trim() || null; // what the chat is for, one line
     this.store = new Store();
     this.timeline = new Timeline("herdr-chat-timeline", uiScale);
     this.expanded = new Set();
@@ -150,10 +151,12 @@ export default class HerdrChat extends View {
       chat: this.chat,
       cwd: this.cwd ?? home(),
       session: p.session ?? null,
+      goal: this.goal,
+      model: p.model ? String(p.model) : null,
       provider: this.provider,
       hostEnv: p.hostEnv ?? null,
-      // Continue as chat on a top-level Pi TUI (new-chat's continueInPlace): its pid, model and thinking.
-      handOver: p.afterPid ? { pid: p.afterPid, model: p.model ?? null, thinking: p.thinking ?? null } : null,
+      // Continue as chat on a top-level Pi TUI (new-chat's continueInPlace): its pid and thinking (its model is `model`).
+      handOver: p.afterPid ? { pid: p.afterPid, thinking: p.thinking ?? null } : null,
       attachOnly: Boolean(this.sub),
       place: () => this.findPlace(),
       onRecord: (rec, cx) => this.onRecord(rec, cx),
@@ -263,9 +266,11 @@ export default class HerdrChat extends View {
     this.log(`place guessed: pane ${pane.pane} (${this.placeError})`);
   }
 
-  // What the chat is called: the session's name, an extension's title, else
-  // the first thing the person asked (trimmed), else "New chat".
+  // What the chat is called: its goal, else the session's name, an extension's
+  // title, else the first thing the person asked (trimmed), else "New chat".
   displayName() {
+    const goal = this.goal ?? this.conn?.entry?.goal;
+    if (goal) return goal;
     const s = this.store.state;
     if (s.sessionName) return s.sessionName;
     if (s.title) return s.title;

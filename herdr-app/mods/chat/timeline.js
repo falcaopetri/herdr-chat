@@ -143,9 +143,10 @@ export class Timeline {
       // after it move by as much, so their offsets (a prepend's anchor) do too.
       const off = this.offsets.get(it.id);
       // Only when the whole row is above the view: one that reaches into it grows downward (its text stays put).
-      // A row that shrinks while its foot is still in view (a Fold clicked at its foot) keeps that foot in place.
-      const footInView = off !== undefined && off + was >= this.top && off + was <= this.top + this.viewH;
-      if (!this.sticky && off !== undefined && (off + was <= this.top || (h < was && footInView))) {
+      // A measured row that starts above the view and shrinks while its foot is still in view (a Fold clicked
+      // at its foot) keeps that foot in place. A row fully in view, or one measured for the first time, stays put.
+      const footStays = old !== undefined && h < was && off !== undefined && off < this.top && off + was <= this.top + this.viewH;
+      if (!this.sticky && off !== undefined && (off + was <= this.top || footStays)) {
         this.top += h - was;
         for (const [id, o] of this.offsets) if (o > off) this.offsets.set(id, o + h - was);
       }

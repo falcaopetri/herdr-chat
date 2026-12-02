@@ -28,7 +28,7 @@
 import { View, div } from "gpui-kit";
 import { fps_monitor } from "gpui-fps";
 import { v_flex, h_flex, Popup, InputState, Input } from "gpui-base";
-import { agents, appHome, closeOverlay, focused, hc, home, nextCommand, notify, openOverlay, panes, props, run, settings, setShared, shared, spaces, terminals, theme, updates, window as appWindow } from "herdr";
+import { agents, appHome, closeOverlay, focused, hc, home, nextCommand, notify, openOverlay, panes, props, run, settings, setShared, shared, spaces, terminals, theme, updates, window as appWindow, pickFiles } from "herdr";
 import { modPanes, readDoc } from "./place.js";
 import { getDoc, hideHost, locate } from "./hostpane.js";
 import { SHORTCUTS, actionName, chordOf, errors as keyErrors, keyHint, loadShortcuts, shortcuts, withKey } from "./shortcuts.js";
@@ -1051,6 +1051,21 @@ export default class HerdrChat extends View {
         const d = await this.req("clipboard_image", {}, cx);
         if (d?.path) this.composer.addChip(d.path, { size: d.size ?? null });
         else this.flash("The clipboard has no image", cx);
+      } catch (e) {
+        this.flash(message(e), cx);
+      }
+      this.debug.mark();
+      cx.notify();
+    });
+  }
+
+  // The attach button: the desktop's file picker (herdr's pickFiles). The chosen files go through drop(): an image
+  // becomes a chip the host copies, any other file an @path in the message.
+  attachFiles(cx) {
+    cx.spawn(async (cx) => {
+      try {
+        const paths = await pickFiles({ prompt: "Attach files", multiple: true });
+        if (paths?.length) this.drop(paths, cx);
       } catch (e) {
         this.flash(message(e), cx);
       }
@@ -2370,7 +2385,7 @@ export default class HerdrChat extends View {
     const hintText = this.flashText?.text ?? (s.dialog ? (s.dialog.method === "permission" ? "Answer above · Esc denies" : "Answer above · Esc cancels") : working
       ? [sendKey && `${sendKey} ${s.capabilities?.steer === false ? "queues" : "steers"}`, followKey && `${followKey} after this run`, "Esc stops"].filter(Boolean).join(" · ")
       : this.composer.focused && !this.composer.value ? [sendKey && `${sendKey} sends`, "Shift+Enter new line", "/ commands", "@ files", this.peekMode && "Esc closes"].filter(Boolean).join(" · ") : null);
-    const composer = Popup.new("composer-anchor", this.composer.view(t, { ...c, working, footer, action: (a, cx) => this.action(a, cx) }))
+    const composer = Popup.new("composer-anchor", this.composer.view(t, { ...c, working, footer, action: (a, cx) => this.action(a, cx), attach: (cx) => this.attachFiles(cx) }))
       .anchor("bottom_left").w_full()
       .when(Boolean(menu), (e) => e.content(div().w(this.colW()).pb(8).child(menu)));
     // Its height is in the dump: an open menu must not change it (an overlay, not the flow).

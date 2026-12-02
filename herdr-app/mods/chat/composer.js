@@ -311,6 +311,11 @@ export class Composer {
       .when(chips.length > 0, (e) => e.child(h_flex().px(12).pb(6).gap(6).flex_wrap().children(chips)))
       .child(h_flex().h(42).pl(8).pr(6).gap(4).items_center()
         .child(h_flex().flex_1().min_w(0).gap(2).items_center().overflow_hidden().child(c.footer ?? div())) // clips, never under the button
+        .child(h_flex().id("attach").flex_none().w(30).h(30).rounded(10).items_center().justify_center().cursor_pointer()
+          .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .tooltip("Attach files (images are attached, other files are added to the message as @paths)")
+          .on_click((_e, cx) => c.attach?.(cx))
+          .child(icon("file-plus", 15)))
         .child(btn));
   }
 }

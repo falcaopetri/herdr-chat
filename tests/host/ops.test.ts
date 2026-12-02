@@ -41,6 +41,9 @@ test("models, model and thinking pickers, built-ins: /model, /thinking, /name, /
     await c.req("send", { text: "/compact keep the auth notes" });
     await c.waitFor((x) => x.items.some((i) => i.kind === "notice" && i.source === "compaction" && /^Compacted/.test(i.text)), 5000, "compacted");
     await c.waitFor(idle, 2000);
+    // The end is a row of its own, after the start's (not an edit of the start row far up the timeline).
+    const notes = (c.items as any[]).filter((i) => i.kind === "notice" && i.source === "compaction");
+    assert.ok(notes.length === 2 && /^Compacting/.test(notes[0].text) && /^Compacted/.test(notes[1].text), `start and end rows: ${notes.map((n) => n.text).join(" | ")}`);
     const compact = h.piCommands().find((x) => x.type === "compact");
     assert.equal(compact.customInstructions, "keep the auth notes");
 

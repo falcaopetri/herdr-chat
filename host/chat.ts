@@ -861,8 +861,9 @@ export class Chat {
         ? "Compaction cancelled."
         : `Compaction failed: ${ev.error ?? "unknown error"}`;
     const level = ev.outcome === "failed" ? "error" : "info";
-    if (this.compactionNotice) this.timeline.updateNotice(this.compactionNotice, { text, level });
-    else this.timeline.addNotice(level, "compaction", text);
+    // A new row at the bottom, not an update of the start notice: a run goes on after a
+    // compaction, so the start row sits far up and its change was out of sight.
+    this.timeline.addNotice(level, "compaction", text);
     this.compactionNotice = null;
     this.set({ phase: this.runActive ? "working" : "idle" });
     this.refreshStats();

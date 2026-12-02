@@ -2398,6 +2398,10 @@ export default class HerdrChat extends View {
         .child(this.column(v_flex().gap(18).child(emptyState(this, t)).child(bottom)
           .when(notes.length > 0, (e) => e.child(v_flex().gap(2).children(notes.map((r) => row(r, c)))))))));
     }
+    // The newest item the person has seen at the bottom: a newer one while scrolled up is "new" (the ↓ pill says so).
+    const tail = this.store.items.at(-1)?.id ?? null;
+    if (this.timeline.sticky) this.tailSeen = tail;
+    const fresh = !this.timeline.sticky && tail !== this.tailSeen;
     const timeline = this.timeline.view(rows, (r) => this.column(row(r, c)), {
       onNearTop: () => this.wantOlder(),
       thumb: alpha(t.muted, 0.35),
@@ -2416,9 +2420,9 @@ export default class HerdrChat extends View {
       .child(div().relative().flex_none().pt(20).pb(6).child(this.column(bottom))
         .when(!this.timeline.sticky, (e) => e.child(div().absolute().top(-14).left(0).right(0).flex().justify_center()
           .child(h_flex().id("latest").h(26).px(11).gap(6).items_center()
-            .rounded(13).bg(t.popover).border_1().border_color(t.input).text_size(12).text_color(t.foreground).cursor_pointer().shadow_md()
+            .rounded(13).bg(t.popover).border_1().border_color(fresh ? t.accent : t.input).text_size(12).text_color(fresh ? t.accent : t.foreground).cursor_pointer().shadow_md()
             .hover((x) => x.bg(t.hover)).on_click((_e, cx) => this.control("latest", cx))
-            .child(icon("arrow-down", 12)).child("Latest"))))));
+            .child(icon("arrow-down", 12)).child(fresh ? "New messages" : "Latest"))))));
   }
 
   // The FPS HUD (debug/fps): on top of the chat, last child of the root.

@@ -3,15 +3,18 @@
 
 /**
  * ms left of the cache after the last finished assistant item (<= 0: cold), or null: no lifetime or no finished
- * reply yet. The item's `ts` is when the run's last request began (its text block started): the request that
- * refreshed the cache. (Its `durationMs` is the whole run's, carried over tool calls: not an end time.)
+ * reply yet. It counts from when the last request began, the request that refreshed the cache: the item's `ts`,
+ * or that of the thinking right before it (the same model call). (Its `durationMs` is the whole run's, carried
+ * over tool calls: not an end time.)
  */
 export function cacheLeft(items, ttlMs, now = Date.now()) {
   if (ttlMs == null) return null;
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i];
     if (it.kind !== "assistant" || it.streaming || it.ts == null) continue;
-    return it.ts + ttlMs - now;
+    let start = it.ts;
+    for (let j = i - 1; j >= 0 && items[j].kind === "thinking" && items[j].parent === it.parent; j--) start = items[j].ts;
+    return start + ttlMs - now;
   }
   return null;
 }

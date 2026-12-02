@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROVIDERS } from "../../host/providers/index.ts";
 import { cacheTtlOf } from "../../host/providers/claude/adapter.ts";
+import { Timeline } from "../../host/timeline.ts";
 import { cacheChip, cacheLabel, cacheLeft } from "../../herdr-app/mods/chat/cache.js";
 
 const MIN = 60_000;
@@ -35,6 +36,23 @@ test("cache: counts from the last finished reply's start, not its run's carried 
   assert.equal(cacheLeft([reply(1000), reply(5000, { streaming: true })], 5 * MIN, 1000), 5 * MIN, "a streaming reply is skipped");
   assert.equal(cacheLeft([{ kind: "user", ts: 1 }], 5 * MIN, 2), null, "no reply yet");
   assert.equal(cacheLeft([reply(1000)], null, 2000), null, "no known lifetime");
+});
+
+test("cache: thinking right before the reply is the same request, so the countdown starts where it did", () => {
+  // One model call: it thinks for two minutes, then writes. Its cache was refreshed when the call began.
+  const tl = new Timeline("/");
+  tl.addUser("go", 0, "composer", undefined, 0);
+  tl.apply({ type: "assistant_start" }, 0);
+  tl.apply({ type: "assistant_block_start", index: 0, kind: "thinking" }, 0);
+  tl.apply({ type: "assistant_block_end", index: 0, kind: "thinking", text: "hmm" }, 2 * MIN);
+  tl.apply({ type: "assistant_block_start", index: 1, kind: "text" }, 2 * MIN);
+  tl.apply({ type: "assistant_end", content: [{ type: "thinking", text: "hmm" }, { type: "text", text: "done" }], stopReason: "stop" }, 2 * MIN);
+  assert.equal(cacheLeft(tl.items, 5 * MIN, 2 * MIN), 3 * MIN);
+
+  const thought = (ts: number, extra: any = {}) => ({ kind: "thinking", ts, streaming: false, ...extra });
+  assert.equal(cacheLeft([thought(1000), thought(MIN), reply(2 * MIN)], 5 * MIN, 2 * MIN), 3 * MIN + 1000, "the first of several");
+  assert.equal(cacheLeft([thought(0), { kind: "tool", ts: 1000 }, reply(10 * MIN)], 5 * MIN, 10 * MIN), 5 * MIN, "a tool ends the earlier request");
+  assert.equal(cacheLeft([thought(0, { parent: "x1" }), reply(MIN)], 5 * MIN, MIN), 5 * MIN, "a subagent's thinking isn't this reply's");
 });
 
 test("cache: the chip is drawn only with room, in the main view, and not while a run is on", () => {

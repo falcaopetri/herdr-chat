@@ -186,7 +186,11 @@ function report(it, from, text, c) {
         // One TextView per paragraph, like an answer: a single one thousands of px tall flickers while it scrolls.
         .child(markdown(`rp-${it.id}-${open ? 1 : 0}`, shown || " ")))
       .when(long && !open, (e) => e.child(div().id(`report-more-${it.id}`).px(12).pb(8).text_size(11.5).text_color(t.accent).cursor_pointer()
-        .on_click((_e, cx) => c.toggle(`report:${it.id}`, cx)).child("Show all"))));
+        .on_click((_e, cx) => c.toggle(`report:${it.id}`, cx)).child("Show all")))
+      // An open long report folds from its foot too: the header may be off the screen by then.
+      .when(long && open, (e) => e.child(h_flex().id(`report-fold-${it.id}`).h(28).px(12).gap(4).items_center().text_size(11.5).text_color(t.dim)
+        .cursor_pointer().hover((s) => s.bg(t.hover)).on_click((_e, cx) => c.toggle(`report:${it.id}`, cx))
+        .child("Fold").child(icon("chevron-up", 11)))));
 }
 
 // `slot`: the actions and footer in a row under the answer (it ends its turn:

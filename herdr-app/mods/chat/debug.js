@@ -18,10 +18,11 @@ export class Debug {
     this.snapshot = snapshot;
     this.writes = 0;
     this.onEnabled = onEnabled;
+    this.started = false; // the traces start once: onEnabled runs at most once
     cx.spawn(async () => {
       this.on = (await readTextFile(`${stateDir()}/debug/enabled`)) !== null;
       this.fps = (await readTextFile(`${stateDir()}/debug/fps`)) !== null; // the FPS HUD (gpui-fps) over the chat
-      if (this.on) onEnabled?.();
+      if (this.on) this.start();
       this.dirty = true;
     });
     cx.timer.every(150, (cx) => this.flush(cx));
@@ -37,7 +38,13 @@ export class Debug {
     if (on === this.on) return;
     this.on = on;
     this.dirty = true;
-    if (on) this.onEnabled?.();
+    if (on) this.start();
+  }
+
+  start() {
+    if (this.started) return;
+    this.started = true;
+    this.onEnabled?.();
   }
 
   trace() {

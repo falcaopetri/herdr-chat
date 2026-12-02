@@ -51,7 +51,7 @@ import { DialogCard } from "./dialogs.js";
 import { Debug } from "./debug.js";
 
 // The chat's own slash command (no host entry): /debug turns the debug dump on or off for this chat.
-const DEBUG_COMMAND = { name: "debug", description: "Turn the debug dump and traces on or off for this chat", handler: "client", source: "builtin" };
+const DEBUG_COMMAND = { name: "chat-debug", description: "Turn the debug dump and traces on or off for this chat", handler: "client", source: "builtin" };
 import { Updater, quiet } from "./update.js";
 import { CodeView, owners } from "./codeview.js";
 import { Viewer, readSvgSize } from "./viewer.js";
@@ -1025,7 +1025,7 @@ export default class HerdrChat extends View {
       return this.openThinkingPicker(cx);
     }
     if (name === "resume") return this.openSessionsPicker(cx);
-    if (name === "debug") return this.toggleDebug(cx);
+    if (name === "chat-debug") return this.toggleDebug(cx);
     if (name === "fork") return this.openForkPicker(cx);
     if (name === "transcript") return this.showTranscript(cx);
     if (name === "copy") {
@@ -1158,7 +1158,7 @@ export default class HerdrChat extends View {
   // The slash commands: the host's (built-ins, then the agent's).
   commandList() {
     const list = this.store.state.commands ?? [];
-    return list.some((c) => c.name === "debug") ? list : [...list, DEBUG_COMMAND];
+    return list.some((c) => c.name === "chat-debug") ? list : [...list, DEBUG_COMMAND];
   }
 
   toggleDebug(cx) {

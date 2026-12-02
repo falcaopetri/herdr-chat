@@ -1352,7 +1352,7 @@ export default class HerdrChat extends View {
         const tabs = [{ label: "All", provider: null }, ...providers.map((p) => ({ label: modelTab(p), provider: p }))];
         const picker = new Picker("model", "Model", rows(null), (it, cx) => {
           this.closePicker(cx);
-          this.prefs.modelUses = countUse(this.prefs.modelUses, `${it.m.provider}/${it.m.id}`);
+          this.prefs.modelUses = countUse(loadPrefs().modelUses, `${it.m.provider}/${it.m.id}`); // read again: another open chat may have counted since
           savePrefs(this.prefs);
           this.fire("set_model", { provider: it.m.provider, modelId: it.m.id }, cx);
         }, {

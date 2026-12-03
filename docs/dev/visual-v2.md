@@ -96,6 +96,7 @@ keyed, ANSI-to-theme, compact, and never in the way.
   - consecutive tool cards and thinking inside one assistant response fold into one row, e.g. `Ran 3 commands · read 2 files · edited 1 file · 14s`, with the status icon of the worst result;
   - click to expand the cards;
   - the group that is running stays open and shows the live card;
+  - the last group of a working run keeps its newest card between two steps, done, until the next step or the reply takes its place (the timeline above doesn't jump);
   - a finished group collapses unless it failed.
 - **Thinking:**
   - while it streams, a shimmering "Thinking…" (native `.loop("opacity")`) with elapsed seconds;

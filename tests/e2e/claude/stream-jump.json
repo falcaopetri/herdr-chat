@@ -1,0 +1,642 @@
+{
+ "turns": [
+  {
+   "match": "history",
+   "steps": [
+    {
+     "text": "Paragraph 1: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 2: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 3: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 4: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 5: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 6: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 7: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 8: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 9: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 10: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 11: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 12: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 13: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 14: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 15: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 16: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 17: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 18: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 19: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 20: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 21: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 22: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 23: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 24: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 25: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 26: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 27: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 28: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 29: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 30: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening."
+    }
+   ]
+  },
+  {
+   "match": "tools",
+   "steps": [
+    {
+     "text": "Running the steps."
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 1",
+      "description": "Step 1"
+     },
+     "result": {
+      "content": "step 1 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 2",
+      "description": "Step 2"
+     },
+     "result": {
+      "content": "step 2 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 3",
+      "description": "Step 3"
+     },
+     "result": {
+      "content": "step 3 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 4",
+      "description": "Step 4"
+     },
+     "result": {
+      "content": "step 4 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 5",
+      "description": "Step 5"
+     },
+     "result": {
+      "content": "step 5 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 6",
+      "description": "Step 6"
+     },
+     "result": {
+      "content": "step 6 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 7",
+      "description": "Step 7"
+     },
+     "result": {
+      "content": "step 7 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 8",
+      "description": "Step 8"
+     },
+     "result": {
+      "content": "step 8 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 9",
+      "description": "Step 9"
+     },
+     "result": {
+      "content": "step 9 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 10",
+      "description": "Step 10"
+     },
+     "result": {
+      "content": "step 10 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 11",
+      "description": "Step 11"
+     },
+     "result": {
+      "content": "step 11 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "tool": "Bash",
+     "ask": false,
+     "durationMs": 1600,
+     "input": {
+      "command": "echo step 12",
+      "description": "Step 12"
+     },
+     "result": {
+      "content": "step 12 done",
+      "is_error": false
+     }
+    },
+    {
+     "sleep": 900
+    },
+    {
+     "text": "All done."
+    }
+   ]
+  },
+  {
+   "match": "agent",
+   "steps": [
+    {
+     "text": "Starting a subagent."
+    },
+    {
+     "subagent": {
+      "description": "Run the steps",
+      "type": "general-purpose",
+      "prompt": "run the steps",
+      "steps": [
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 1",
+         "description": "Step 1"
+        },
+        "result": {
+         "content": "step 1 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 2",
+         "description": "Step 2"
+        },
+        "result": {
+         "content": "step 2 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 3",
+         "description": "Step 3"
+        },
+        "result": {
+         "content": "step 3 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 4",
+         "description": "Step 4"
+        },
+        "result": {
+         "content": "step 4 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 5",
+         "description": "Step 5"
+        },
+        "result": {
+         "content": "step 5 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 6",
+         "description": "Step 6"
+        },
+        "result": {
+         "content": "step 6 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 7",
+         "description": "Step 7"
+        },
+        "result": {
+         "content": "step 7 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 8",
+         "description": "Step 8"
+        },
+        "result": {
+         "content": "step 8 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 9",
+         "description": "Step 9"
+        },
+        "result": {
+         "content": "step 9 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 10",
+         "description": "Step 10"
+        },
+        "result": {
+         "content": "step 10 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 11",
+         "description": "Step 11"
+        },
+        "result": {
+         "content": "step 11 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 12",
+         "description": "Step 12"
+        },
+        "result": {
+         "content": "step 12 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       }
+      ],
+      "report": "done"
+     }
+    },
+    {
+     "text": "The subagent finished."
+    }
+   ]
+  },
+  {
+   "match": "background",
+   "steps": [
+    {
+     "text": "Starting a background subagent."
+    },
+    {
+     "subagent": {
+      "description": "Run the steps",
+      "type": "general-purpose",
+      "prompt": "run the steps",
+      "background": true,
+      "steps": [
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 1",
+         "description": "Step 1"
+        },
+        "result": {
+         "content": "step 1 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 2",
+         "description": "Step 2"
+        },
+        "result": {
+         "content": "step 2 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 3",
+         "description": "Step 3"
+        },
+        "result": {
+         "content": "step 3 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 4",
+         "description": "Step 4"
+        },
+        "result": {
+         "content": "step 4 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 5",
+         "description": "Step 5"
+        },
+        "result": {
+         "content": "step 5 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 6",
+         "description": "Step 6"
+        },
+        "result": {
+         "content": "step 6 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 7",
+         "description": "Step 7"
+        },
+        "result": {
+         "content": "step 7 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 8",
+         "description": "Step 8"
+        },
+        "result": {
+         "content": "step 8 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 9",
+         "description": "Step 9"
+        },
+        "result": {
+         "content": "step 9 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 10",
+         "description": "Step 10"
+        },
+        "result": {
+         "content": "step 10 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 11",
+         "description": "Step 11"
+        },
+        "result": {
+         "content": "step 11 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       },
+       {
+        "tool": "Bash",
+        "ask": false,
+        "durationMs": 1600,
+        "input": {
+         "command": "echo step 12",
+         "description": "Step 12"
+        },
+        "result": {
+         "content": "step 12 done",
+         "is_error": false
+        }
+       },
+       {
+        "sleep": 900
+       }
+      ],
+      "report": "done"
+     }
+    },
+    {
+     "text": "Meanwhile, notes:\n\nParagraph 40: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 41: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 42: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 43: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 44: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening.\n\nParagraph 45: the quick brown fox jumps over the lazy dog and keeps running through the long field of tall grass until the evening."
+    }
+   ]
+  }
+ ]
+}

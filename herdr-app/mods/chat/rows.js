@@ -45,9 +45,14 @@ export function liveSteps(it, children) {
   return below.length ? below : atWork(it) ? [it] : [];
 }
 
-// The cards a work group shows: all of them while open; closed, the ones at work.
+// The cards a work group shows: all of them while open; closed, the ones at
+// work. The group at the end of a working run also keeps its newest card once
+// that one is done, until the next step or the reply takes its place: without
+// it the card leaves between two steps and comes back with the next one, and
+// the timeline above jumps by its height each time.
 export function groupCards(r, open, children) {
-  return open ? r.items : r.items.filter((x) => liveSteps(x, children).length);
+  if (open) return r.items;
+  return r.items.filter((x, i) => liveSteps(x, children).length || (r.tail && i === r.items.length - 1));
 }
 
 // What a folded agent card shows under its head: the steps at work inside it;
@@ -110,6 +115,8 @@ export function buildRows(items, state) {
   }
   flush();
   const working = state.phase === "working" || state.phase === "compacting";
+  // The group the run is adding to: it keeps a card between two steps (groupCards).
+  if (working && rows[rows.length - 1]?.kind === "group") rows[rows.length - 1].tail = true;
   endRun(!working);
   if (working || state.dialog) rows.push({ id: "activity", kind: "activity" });
   return rows;

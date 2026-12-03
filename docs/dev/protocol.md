@@ -472,10 +472,11 @@ A caller of `tab.new {mod: "chat", props: {chat, provider, cwd, goal?, model?}}`
 - `goal`: one line. It names the chat (the tab, while nobody renamed it) ahead of the session's own name. The host is started
   with `--goal=<text>`, keeps it in the registry, and its terminal carries the label `herdr-chat.goal` for other mods to read.
   It is not sent to the agent.
-- `model`: `serve --model <id>`, applied on the chat's first start, before the chat is first `idle`, so a message waiting for
+- `model`: `serve --model <id>`, applied when the chat starts, before the chat is first `idle`, so a message waiting for
   that goes to it. An id, `provider/id` or display name (case, spaces, dots and underscores don't count) of one of the agent's
   models (`models`); anything else is passed to the agent as written. One it refuses leaves its own model, with a warning on the
-  transcript. A restart of the chat ignores the prop and keeps the chat's own choice.
+  transcript. A restart of a chat that has a session ignores the prop and keeps the chat's own choice; one restarted before its
+  agent made a session (no message sent yet, with some providers) starts on it again.
 
 
 ### Built-in commands per provider (v3)

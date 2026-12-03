@@ -295,7 +295,7 @@ export class Connection {
       "--", ...hostArgv(cfg, host, Object.entries(env).map(([k, v]) => `${k}=${v}`)), "serve", "--chat", this.o.chat, "--cwd", this.o.cwd, "--state-dir", stateDir(), "--app-home", appHome(), "--provider", provider,
       ...(session ? ["--session", session] : []),
       ...(goal ? [`--goal=${goal}`] : []),
-      // The model a new chat starts on (the host ignores it once the chat has run).
+      // The model a new chat starts on (the host ignores it once the chat has a session).
       ...(this.o.model ? ["--model", this.o.model] : []),
       // A Pi TUI this chat takes over: the host waits for its pid, then uses its thinking
       // (only while that pid lives: a later restart of the chat ignores it).

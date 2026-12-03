@@ -1,10 +1,10 @@
 // A chat opened on a goal and a model (the pane's `goal` and `model` props, `serve --goal=` and `--model`): the model is
-// set before the chat is first ready and only on the chat's first start; the goal is kept in the chat's registry.
+// set before the chat is first ready, and only while the chat has no session yet; the goal is kept in the chat's registry.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Host, startHost, idle, sleep } from "./harness.ts";
 import { codexHost } from "../fake-codex/host.ts";
-import { readRegistry } from "../../host/registry.ts";
+import { readRegistry, writeRegistry } from "../../host/registry.ts";
 import { matchModel } from "../../host/models.ts";
 
 const model = (provider: string, id: string, name: string) => ({ provider, id, name, reasoning: false, enabled: true });
@@ -21,7 +21,7 @@ test("start model: a name is matched as written or loosely, never guessed betwee
   assert.deepEqual(matchModel([], "p/m"), { provider: "p", id: "m" });
 });
 
-test("start model: a new chat is on it when it is first ready; a restart of the chat keeps its own", async () => {
+test("start model: a new chat is on it when it is first ready; a restart of a chat with a session keeps its own", async () => {
   const a = await startHost({ name: "sm-new", hostArgs: ["--model", "GPT-5.6 Luna", "--goal=Review PR #12:  the --flags = ones"], scenario: "accounts.json" });
   try {
     await a.client.waitFor(idle, 10_000);
@@ -38,6 +38,24 @@ test("start model: a new chat is on it when it is first ready; a restart of the 
     assert.notEqual(c.state.model?.id, "composer-2");
     assert.equal(b.piCommands().filter((r: any) => r.type === "set_model" && r.modelId === "composer-2").length, 0);
     assert.equal(readRegistry(b.stateDir, b.chat)!.goal, "Review PR #12: the --flags = ones", "kept without --goal");
+  } finally {
+    await b.stop();
+  }
+});
+
+test("start model: a chat restarted before it ever had a session starts on it again", async () => {
+  const a = await startHost({ name: "sm-fresh", hostArgs: ["--model", "composer-2"], scenario: "accounts.json" });
+  try {
+    await a.client.waitFor(idle, 10_000);
+  } finally {
+    await a.stop();
+  }
+  // As a provider leaves it that makes no session before the first message.
+  writeRegistry(a.stateDir, { ...readRegistry(a.stateDir, a.chat)!, sessionFile: null });
+  const b = await new Host({ name: "sm-fresh-again", dir: a.dir, scenario: "accounts.json", hostArgs: ["--model", "composer-2"] }).start();
+  try {
+    await b.client.waitFor(idle, 10_000);
+    assert.equal(b.client.state.model?.id, "composer-2");
   } finally {
     await b.stop();
   }

@@ -30,6 +30,12 @@ test("once the reply follows the group, or the run is over, only the steps at wo
   assert.deepEqual(shown([user, tool("1", "running"), tool("2", "done"), said]), ["1"]);
 });
 
+test("a subagent's own items are no rows: its finished card stays the newest", () => {
+  const agent = { ...tool("2", "done"), name: "Agent" };
+  const inside = [{ ...tool("3", "done"), parent: "2" }, { ...said, id: "c", parent: "2" }];
+  assert.deepEqual(shown([user, tool("1", "done"), agent, ...inside]), ["2"]);
+});
+
 test("a reply with no text yet is not drawn: the card stays", () => {
   assert.deepEqual(shown([user, tool("1", "done"), tool("2", "done"), { ...said, text: "" }]), ["2"]);
 });

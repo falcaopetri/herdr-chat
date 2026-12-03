@@ -124,6 +124,12 @@ box is for the e2e window, not a full-screen recording). A scroll is a steady
 few pt per frame; a jump is one frame with 40-100 pt, usually the opposite way.
 Look at the frames around each jump side by side: what moved, and what did not.
 
+A jump while a run streams needs no shots: `tests/e2e/dev.sh &`, then
+`tests/e2e/dev-ctl.sh openc stream-jump claude`, send `history` and then
+`tools` (or `agent`, `background`), and sample the dump's `rowsAt` for one of
+the history's rows while the run goes: it should only move up, as content
+arrives.
+
 ## 5. A simulation helps, if it models the environment
 
 A small harness that runs `Timeline.view()` with mocked `gpui-kit` elements (rows

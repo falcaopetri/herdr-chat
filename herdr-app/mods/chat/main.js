@@ -682,7 +682,7 @@ export default class HerdrChat extends View {
       cx.spawn(async () => { await hc(["label", term.address, `herdr.space=${space}`, `herdr.tab=${tab}`]); });
       return;
     }
-    this.labelAssistant(term, cx); // the 0 px pane is hidden as far as Herdr shows it: its labels, as the flag's (not before a pane)
+    this.labelAssistant(term, cx); // the host has a pane here (the fallback never labels before one); its 0 px resize follows
     if (px === 0 || (f.resized === pane.pane && Date.now() - f.resizedAt < 3000)) return; // (px: what the document says)
     f.resized = pane.pane;
     f.resizedAt = Date.now();

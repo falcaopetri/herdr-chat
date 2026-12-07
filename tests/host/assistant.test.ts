@@ -45,6 +45,9 @@ test("assistant: the opening settings (agent, model, folder) come from the props
   // An agent we don't know is no provider: the registry's, else the default.
   assert.equal(openingOf({ settings: { agent: "unknown-cli" } }, PROVIDERS).provider, null);
   assert.deepEqual(openingOf({ chat: "c-3" }, PROVIDERS), { provider: null, model: null, cwd: null });
+  // Another agent's model isn't passed to the agent that opens: the settings' model goes with its agent only.
+  assert.deepEqual(openingOf({ provider: "pi", settings: { agent: "claude", model: "claude-opus" } }, PROVIDERS),
+    { provider: "pi", model: null, cwd: null });
 });
 
 test("assistant: the host keeps role, space and slot in its registry, and a restart without them keeps them", async () => {

@@ -1,6 +1,6 @@
 // An Assistant's labels (Shepherdr's coordinator, mods/tasks): the chat's host terminal carries them so Shepherdr finds
 // its space's Assistant (tasks' launch.py coordinators() and coordinator_in(), the news and the Tasks panel). Pure: no
-// Herdr imports, so the host suite tests it (tests/host/assistant-labels.test.ts).
+// Herdr imports, so the host suite tests it (tests/host/assistant.test.ts).
 
 // The bare space id: Shepherdr labels a space by its last path part (`machine/sp1` → `sp1`).
 /** @type {(space: any) => string | null} */
@@ -52,9 +52,11 @@ export function missingLabels(labels, want) {
  */
 export function openingOf(p = {}, providers = []) {
   const st = p.settings && typeof p.settings === "object" ? p.settings : {};
+  const provider = str(p.provider) ?? (providers.includes(st.agent) ? st.agent : null);
+  // A model is the chosen agent's: the settings' model only when the settings' agent is the one that opens.
   return {
-    provider: str(p.provider) ?? (providers.includes(st.agent) ? st.agent : null),
-    model: str(p.model) ?? str(st.model),
+    provider,
+    model: str(p.model) ?? (provider === str(st.agent) ? str(st.model) : null),
     cwd: str(p.cwd) ?? str(p.folder),
   };
 }

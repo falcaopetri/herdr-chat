@@ -34,6 +34,7 @@ import { getDoc, hideHost, locate } from "./hostpane.js";
 import { SHORTCUTS, actionName, chordOf, errors as keyErrors, keyHint, loadShortcuts, shortcuts, withKey } from "./shortcuts.js";
 import { keepKeys } from "./keymap.js";
 import { Connection, NotTaken, readConfig, readRegistry, registeredHost, runsHost } from "./connection.js";
+import { assistantLabels, missingLabels, openingOf } from "./assistant.js";
 import { Store } from "./store.js";
 import { Timeline } from "./timeline.js";
 import { lineOf, planProgress, row, samePlan } from "./cards.js";
@@ -91,8 +92,11 @@ export default class HerdrChat extends View {
     // layout writes); `subagent`: the chat in a tab of its own (Open as tab), the host left paneless.
     this.sub = p.peek || p.subagent || null;
     this.peekMode = Boolean(p.peek);
-    this.provider = p.provider ?? null; // an id of PROVIDERS; null: the registry's, else DEFAULT_PROVIDER
-    this.cwd = p.cwd || null;
+    // What the tab opens with (assistant.js): the agent and model (an Assistant's settings name them when the props
+    // don't), the folder (an Assistant's `folder`). provider: an id of PROVIDERS; null: the registry's, else DEFAULT_PROVIDER.
+    const opening = openingOf(p, PROVIDERS);
+    this.provider = opening.provider;
+    this.cwd = opening.cwd;
     this.goal = String(p.goal ?? "").replace(/\s+/g, " ").trim() || null; // what the chat is for, one line
     this.store = new Store();
     this.timeline = new Timeline("herdr-chat-timeline", uiScale);
@@ -152,8 +156,10 @@ export default class HerdrChat extends View {
       cwd: this.cwd ?? home(),
       session: p.session ?? null,
       goal: this.goal,
-      model: p.model ? String(p.model) : null,
+      model: opening.model,
       provider: this.provider,
+      // An Assistant (Shepherdr's coordinator tab): its role, space and slot, labels for its host (assistant.js).
+      assistantProps: { role: p.role, space: p.space, slot: p.slot },
       hostEnv: p.hostEnv ?? null,
       // Continue as chat on a top-level Pi TUI (new-chat's continueInPlace): its pid and thinking (its model is `model`).
       handOver: p.afterPid ? { pid: p.afterPid, thinking: p.thinking ?? null } : null,
@@ -179,7 +185,7 @@ export default class HerdrChat extends View {
     cx.timer.every(100, (cx) => {
       if (this.sub || this.peekMode || Date.now() > this.fastUntil) return;
       const term = this.conn.hostTerminal();
-      if (!term || (this.hide?.terminal === term.address && this.hide.hidden === true && term.labels?.["herdr.tab"])) return;
+      if (!term || (this.hide?.terminal === term.address && this.hide.hidden === true && term.labels?.["herdr.tab"] && !missingLabels(term.labels, this.assistantWant()).length)) return;
       this.keepHostHidden(this.myPane(), cx);
     });
     this.composer.focus();
@@ -586,6 +592,7 @@ export default class HerdrChat extends View {
           if (r.code !== 0) this.log(`hc label ${term.address}: ${(r.stderr || r.stdout).trim()}`);
           else this.log(`host ${term.address}: labeled for tab ${tab}`);
         }
+        this.labelAssistant(term, cx); // hidden now: an Assistant's labels too
         // An older chat was zoomed over its host: the host hidden now, the zoom has nothing to hide.
         // (Once, while its tab shows: layout moves never happen in a background tab.)
         const mine = this.myPane();
@@ -633,6 +640,29 @@ export default class HerdrChat extends View {
     return null;
   }
 
+  // What the host's labels should be for an Assistant (assistant.js): none for a chat that isn't one.
+  assistantWant() {
+    return assistantLabels(this.conn.assistant());
+  }
+
+  // An Assistant's labels on its host (assistant.js), written once the host is hidden: Shepherdr finds its space's
+  // Assistant by them. Only what is missing is written, one write at a time; a failed write is tried again on a later pass.
+  labelAssistant(term, cx) {
+    const miss = missingLabels(term.labels, this.assistantWant());
+    if (!miss.length || this.asstLabeling) return;
+    this.asstLabeling = true;
+    cx.spawn(async () => {
+      try {
+        const r = await hc(["label", term.address, ...miss.map(([k, v]) => `${k}=${v}`)]);
+        if (r.code !== 0) this.log(`hc label ${term.address} (Assistant): ${(r.stderr || r.stdout).trim()}`);
+        else this.log(`host ${term.address}: Assistant labels ${miss.map(([k]) => k).join(" ")}`);
+      } finally {
+        this.asstLabeling = false;
+        this.debug?.mark();
+      }
+    });
+  }
+
   // The fallback (split-glitch.md §4-E): the host's pane at 0 px
   // (layout.resize, a documented command), an 8 px seam instead of a hidden
   // pane. Never parked. A host without a pane is labeled for this tab first,
@@ -652,6 +682,7 @@ export default class HerdrChat extends View {
       cx.spawn(async () => { await hc(["label", term.address, `herdr.space=${space}`, `herdr.tab=${tab}`]); });
       return;
     }
+    this.labelAssistant(term, cx); // the 0 px pane is hidden as far as Herdr shows it: its labels, as the flag's (not before a pane)
     if (px === 0 || (f.resized === pane.pane && Date.now() - f.resizedAt < 3000)) return; // (px: what the document says)
     f.resized = pane.pane;
     f.resizedAt = Date.now();

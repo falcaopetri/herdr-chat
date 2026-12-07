@@ -55,6 +55,8 @@ The host writes `<stateDir>/chats/<chat>.json` with mode 0600:
 
 - `goal` is there only for a chat opened on one (`serve --goal=<text>`, one line):
   a later host of the chat started without the flag keeps it.
+- `role`, `space`, `slot` are there only for an Assistant (`serve --role <r> --space <id> --slot <id>`, Shepherdr's coordinator
+  tab): kept the same way, so a reopened chat is the same Assistant.
 - `stateDir` is passed on the host command line (`--state-dir`). The mod uses
   `appHome() + "/data/herdr-chat"`.
 - **Atomic write:** write a temp file, then rename it over the old one.
@@ -472,6 +474,12 @@ A caller of `tab.new {mod: "chat", props: {chat, provider, cwd, goal?, model?}}`
 - `goal`: one line. It names the chat (the tab, while nobody renamed it) ahead of the session's own name. The host is started
   with `--goal=<text>`, keeps it in the registry, and its terminal carries the label `herdr-chat.goal` for other mods to read.
   It is not sent to the agent.
+- An Assistant (Shepherdr's coordinator tab): `props: {role, space, slot, folder, settings: {agent, model, …}}`. `settings.agent`
+  is the provider when `provider` isn't given, `settings.model` the model when `model` isn't, `folder` the cwd when `cwd` isn't.
+  Its host is started with `--role`, `--space` (the bare id), `--slot` and kept in the registry. Once the host is hidden (as its tab
+  labels), the mod labels the terminal the way Shepherdr's chat labels its agent: `herdr.role`, `herdr.coordinator.space`,
+  `herdr.chat.slot`, `herdr.chat.origin=slot:<slot>` (assistant.js). Shepherdr's `coordinators()` and news find it by them.
+  Its effort isn't passed on yet.
 - `model`: `serve --model <id>`, applied when the chat starts, before the chat is first `idle`, so a message waiting for
   that goes to it. An id, `provider/id` or display name (case, spaces, dots and underscores don't count) of one of the agent's
   models (`models`); anything else is passed to the agent as written. One it refuses leaves its own model, with a warning on the

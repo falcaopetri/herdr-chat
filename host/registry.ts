@@ -19,6 +19,14 @@ export type RegistryEntry = {
   sessionFile: string | null;
   /** What the chat is for, one line (`serve --goal`); a later host of the chat keeps it. */
   goal?: string;
+  /**
+   * An Assistant (Shepherdr's coordinator): its role (`serve --role`), the space it serves (bare id) and its slot.
+   * The mod labels the host terminal from them (herdr.role, herdr.coordinator.space, herdr.chat.slot) once it's hidden,
+   * so a reopened chat keeps its place. A later host of the chat keeps them.
+   */
+  role?: string;
+  space?: string;
+  slot?: string;
   terminal: string | null;
   startedAt: number;
   agentVersion: string | null;

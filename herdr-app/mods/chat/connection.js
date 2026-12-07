@@ -1,6 +1,7 @@
 import { appHome, hc, readTextFile, terminals } from "herdr";
 import { openLink } from "./transport.js";
 import { DEFAULT_PROVIDER, MOD, message } from "./util.js";
+import { assistantOf } from "./assistant.js";
 
 export const stateDir = () => `${appHome()}/data/herdr-chat`;
 export const registryPath = (chat) => `${stateDir()}/chats/${chat}.json`;
@@ -95,7 +96,7 @@ const START_MAX = 60000;
 export class NotTaken extends Error {}
 
 export class Connection {
-  // opts: {chat, cwd, attachOnly (never start a host), place: () => ({space, tab}) | null (a host starts only once the chat's tab is known), session, hostEnv, goal, model (a new chat's), handOver ({pid, thinking} | null), onRecord(rec, cx), onChange(cx), log}
+  // opts: {chat, cwd, attachOnly (never start a host), place: () => ({space, tab}) | null (a host starts only once the chat's tab is known), session, hostEnv, goal, model (a new chat's), assistantProps ({role, space, slot} from the pane's props: an Assistant's), handOver ({pid, thinking} | null), onRecord(rec, cx), onChange(cx), log}
   constructor(opts) {
     this.o = opts;
     this.status = "connecting"; // connecting | starting | connected | reconnecting | stopped | failed
@@ -125,6 +126,11 @@ export class Connection {
   /** The chat's host terminal (the registry's, as of the last connection attempt), while it runs; null otherwise. */
   hostTerminal() {
     return registeredHost(this.entry);
+  }
+
+  /** This chat as an Assistant ({role, space, slot}, assistant.js): its props, else what the registry kept. Null: not one. */
+  assistant() {
+    return assistantOf(this.o.assistantProps ?? {}, this.entry);
   }
 
   /** Whether a host this connection started may still become the chat's (not in the registry or terminals() yet). */
@@ -283,6 +289,8 @@ export class Connection {
     const session = this.o.session ?? entry?.sessionFile ?? null;
     // What the chat is for: its props, else the registry's. On the terminal as a label for other mods to read.
     const goal = this.o.goal ?? entry?.goal ?? null;
+    // An Assistant's role, space and slot: the host keeps them in its registry (its labels come from the mod, main.js).
+    const asst = assistantOf(this.o.assistantProps ?? {}, entry);
     const args = [
       // No --name: the registry and the herdr-chat.chat label identify it, and
       // Herdr's toasts then show the title the host sets (OSC 0). No herdr.*
@@ -295,6 +303,7 @@ export class Connection {
       "--", ...hostArgv(cfg, host, Object.entries(env).map(([k, v]) => `${k}=${v}`)), "serve", "--chat", this.o.chat, "--cwd", this.o.cwd, "--state-dir", stateDir(), "--app-home", appHome(), "--provider", provider,
       ...(session ? ["--session", session] : []),
       ...(goal ? [`--goal=${goal}`] : []),
+      ...(asst ? ["--role", asst.role, ...(asst.space ? ["--space", asst.space] : []), ...(asst.slot ? ["--slot", asst.slot] : [])] : []),
       // The model a new chat starts on (the host ignores it once the chat has a session).
       ...(this.o.model ? ["--model", this.o.model] : []),
       // A Pi TUI this chat takes over: the host waits for its pid, then uses its thinking

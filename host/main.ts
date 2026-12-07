@@ -22,9 +22,10 @@ import { readChatConfig } from "./settings.ts";
 import { PaneWatch } from "./panewatch.ts";
 import { hostBuild } from "./build.ts";
 
-const USAGE = `herdr-chat-host serve   --chat <id> --cwd <dir> --state-dir <dir> [--provider pi] [--session <file>] [--goal=<text>] [--model <id>] [--after-pid <pid> [--thinking <level>]] [--app-home <dir>] [--<provider> <cmd>] [-- <agent args>]
+const USAGE = `herdr-chat-host serve   --chat <id> --cwd <dir> --state-dir <dir> [--provider pi] [--session <file>] [--goal=<text>] [--role <role> --space <id> --slot <id>] [--model <id>] [--after-pid <pid> [--thinking <level>]] [--app-home <dir>] [--<provider> <cmd>] [-- <agent args>]
   (--app-home: the Herdr app's home, whose app it asks to close its hidden pane once its chat's pane is gone; default $HERDR_APP_HOME, else ~/.config/herdr-app)
   (--provider defaults to the chat's registered provider, else pi; --pi <cmd> or HERDR_CHAT_PI picks the pi binary)
+  (--role, --space, --slot: an Assistant's (Shepherdr's coordinator) role, space and slot, kept in its registry for the mod to label its host)
   (--goal: what the chat is for, kept in its registry; --model: the model a new chat starts on, ignored once the chat has a session)
 herdr-chat-host run     [--provider pi|claude|codex|agy|devin] [--session <file>] [--cwd <dir>] [-- <agent args>]
   (a sub-agent chat, for \`hc run\`: a fresh chat id, the app's state dir and the chat mod's config.json, labels its own terminal)
@@ -94,6 +95,11 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
   const startModel = handOver || !previous?.sessionFile ? a.flags.get("model")?.[0] ?? null : null;
   const handThinking = handOver ? a.flags.get("thinking")?.[0] ?? null : null;
   const goal = a.flags.get("goal")?.[0]?.replace(/\s+/g, " ").trim() || previous?.goal;
+  // An Assistant's role, space and slot (the registry keeps them: a reopened chat is the same Assistant).
+  const flag = (k: string) => a.flags.get(k)?.[0]?.trim() || undefined;
+  const role = flag("role") ?? previous?.role;
+  const space = flag("space") ?? previous?.space;
+  const slot = flag("slot") ?? previous?.slot;
   const token = randomBytes(32).toString("hex");
   const adapter = createAdapter(provider, { cwd, args: a.after, log, ...(agentCommand ? { command: agentCommand } : {}) });
   log(`serve chat=${chatId} cwd=${cwd} session=${session ?? "-"} provider=${provider} cmd=${agentCommand ?? "(default)"} pid=${process.pid}`);
@@ -106,7 +112,7 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
     provider,
     // A session of another provider can't be resumed by this one.
     sessionFile: session ?? (previous?.provider === provider ? previous?.sessionFile ?? null : null),
-    terminal: terminalId, startedAt, agentVersion: null, ...(goal ? { goal } : {}), ...hostBuild(),
+    terminal: terminalId, startedAt, agentVersion: null, ...(goal ? { goal } : {}), ...(role ? { role } : {}), ...(space ? { space } : {}), ...(slot ? { slot } : {}), ...hostBuild(),
   };
   // Only the chat's claim holder writes the registry: none after the claim is released.
   let holding = true;

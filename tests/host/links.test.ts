@@ -24,3 +24,18 @@ test("file:// URL, ~/ and percent-encoding", () => {
   assert.equal(R("file:///w/proj/a%20b.md").abs, "/w/proj/a b.md");
   assert.equal(R("~/n.md").abs, "/home/me/n.md");
 });
+
+import { liveOpenTab, withoutStale } from "../../herdr-app/mods/chat/links.js";
+test("an open file's tab is reused only while that tab is live", () => {
+  const spaces = [{ id: "s1", tabs: [{ id: "t-a", name: "a.md" }] }];
+  const open = { "/w/a.md": { tabId: "t-a" }, "/w/b.md": { tabId: "t-gone" } };
+  assert.equal(liveOpenTab(open, "/w/a.md", spaces), "t-a");
+  assert.equal(liveOpenTab(open, "/w/b.md", spaces), null, "stale record: its tab was closed");
+  assert.equal(liveOpenTab(open, "/w/c.md", spaces), null, "no record");
+  assert.equal(liveOpenTab(undefined, "/w/a.md", spaces), null);
+});
+test("withoutStale drops only that file's record", () => {
+  const open = { "/w/a.md": { tabId: "t-a" }, "/w/b.md": { tabId: "t-gone" } };
+  assert.deepEqual(withoutStale(open, "/w/b.md"), { "/w/a.md": { tabId: "t-a" } });
+  assert.deepEqual(open["/w/b.md"], { tabId: "t-gone" }, "input not mutated");
+});

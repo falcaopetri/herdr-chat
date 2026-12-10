@@ -45,7 +45,7 @@ import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLab
 import { openFile } from "./files.js";
 import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
 import { exists as fileExists } from "fs/promises";
-import { resolveLink } from "./links.js";
+import { liveOpenTab, resolveLink, withoutStale } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
 import { countUse, mergeUses, rankModels } from "./model-usage.js";
@@ -1743,8 +1743,11 @@ export default class HerdrChat extends View {
     cx.spawn(async (cx) => {
       try {
         if (!(await fileExists(abs))) { this.flash(`No such file: ${p}`, cx); return; }
-        const open = (shared("file-editor.openTabs") ?? {})[abs];
-        if (open?.tabId) { run("tab.select", { id: open.tabId }); return; }
+        const openTabs = shared("file-editor.openTabs") ?? {};
+        const live = liveOpenTab(openTabs, abs, spaces());
+        if (live) { run("tab.select", { id: live }); return; }
+        // A record whose tab is gone (closed before file-editor pruned it): drop it, so the first click opens the file.
+        if (openTabs[abs]) setShared("file-editor.openTabs", withoutStale(openTabs, abs));
         const name = file.slice(file.lastIndexOf("/") + 1);
         const space = this.place?.space;
         run("tab.new", { name, ...(space ? { space } : {}), mod: "file-editor", props: { folder, file } });

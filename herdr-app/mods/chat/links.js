@@ -1,5 +1,21 @@
 // Pure helpers for links in message text (tested by tests/host/links.test.ts; no Herdr API in here).
 
+// The file-editor tab already showing `abs`, or null. file-editor keeps a record per open file (`openTabs[abs].tabId`) that it
+// prunes only when that view closes, so a record whose tab is no longer in the live tab list is stale: null, and the caller
+// opens a new tab (the record is dropped by `withoutStale`).
+export function liveOpenTab(openTabs, abs, spaces) {
+  const id = openTabs?.[abs]?.tabId;
+  if (!id) return null;
+  return (spaces || []).some((sp) => (sp.tabs || []).some((t) => t.id === id)) ? id : null;
+}
+
+// `openTabs` without the record of `abs` (a stale one), as the new value for file-editor.openTabs.
+export function withoutStale(openTabs, abs) {
+  const next = { ...openTabs };
+  delete next[abs];
+  return next;
+}
+
 // A link's URL, read as: {kind: "web", url} | {kind: "ignore"} | {kind: "file", path, abs, folder, file}.
 // A file is a file:// URL, ~/..., an absolute path or one relative to cwd; a #fragment, ?query or :line is dropped.
 // `folder` is cwd when the file is under it (then `file` is relative), else the file's own directory.

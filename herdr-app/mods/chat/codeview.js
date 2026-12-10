@@ -143,7 +143,9 @@ export class CodeView extends View {
 
   render() {
     const p = this.p;
-    if (p.markdown != null) return markdown(p.id, p.markdown);
+    // A finished markdown block (an answer's, read-only here): its links go back to the chat that owns it, as the streaming
+    // tail's do (rich.js prose → c.openLink). Without this the link click has no handler and does nothing.
+    if (p.markdown != null) return markdown(p.id, p.markdown, { openLink: (u, cx) => owners.get(p.owner)?.openLink(u, cx) });
     const t = theme();
     const key = p.key;
     const owner = () => owners.get(p.owner);

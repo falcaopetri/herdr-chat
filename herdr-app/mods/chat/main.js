@@ -44,7 +44,6 @@ import { space } from "./space.js";
 import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLabels, widgetTray } from "./chrome.js";
 import { openFile } from "./files.js";
 import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
-import { exists as fileExists } from "fs/promises";
 import { resolveLink } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
@@ -1742,7 +1741,11 @@ export default class HerdrChat extends View {
     const { path: p, abs } = r;
     cx.spawn(async (cx) => {
       try {
-        if (!(await fileExists(abs))) { this.flash(`No such file: ${p}`, cx); return; }
+        // readTextFile (the host's file API, like the editor's reads) answers null for a missing file; fs/promises' exists
+        // would need a capabilities.fs.read grant for every folder a link can name (Herdr 0.1.21 grants home only).
+        // A file over its 1 MiB read limit, or one that can't be read as text, still exists: the editor reports it.
+        const present = await readTextFile(abs).then((t) => t !== null, () => true);
+        if (!present) { this.flash(`No such file: ${p}`, cx); return; }
         // The powertools file editor (editor-links installed): the file opens in an editor of the current space, as a path in a
         // terminal does: the editor of this chat's tab, else another editor of the space (focused), else a new editor pane beside
         // this chat (or the focused pane, for a chat in a layout block: no tab of its own). `file-editor.open` says which file.

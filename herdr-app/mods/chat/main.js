@@ -28,7 +28,7 @@
 import { View, div } from "gpui-kit";
 import { fps_monitor } from "gpui-fps";
 import { v_flex, h_flex, Popup, InputState, Input } from "gpui-base";
-import { agents, appHome, closeOverlay, focused, hc, home, nextCommand, notify, openOverlay, panes, props, run, settings, setShared, shared, spaces, terminals, theme, updates, window as appWindow, pickFiles } from "herdr";
+import { agents, appHome, closeOverlay, focused, hc, home, nextCommand, notify, openOverlay, panes, props, readTextFile, run, settings, setShared, shared, spaces, terminals, theme, updates, window as appWindow, pickFiles } from "herdr";
 import { modPanes, readDoc } from "./place.js";
 import { getDoc, hideHost, locate } from "./hostpane.js";
 import { SHORTCUTS, actionName, chordOf, errors as keyErrors, keyHint, loadShortcuts, shortcuts, withKey } from "./shortcuts.js";
@@ -45,7 +45,7 @@ import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLab
 import { openFile } from "./files.js";
 import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
 import { exists as fileExists } from "fs/promises";
-import { liveOpenTab, resolveLink, withoutStale } from "./links.js";
+import { resolveLink } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
 import { countUse, mergeUses, rankModels } from "./model-usage.js";
@@ -1739,18 +1739,34 @@ export default class HerdrChat extends View {
     const r = resolveLink(url, this.cwd ?? this.store.state.cwd ?? home(), home());
     if (r.kind === "web") { cx.open_url(r.url); return; }
     if (r.kind === "ignore") return;
-    const { path: p, abs, folder, file } = r;
+    const { path: p, abs } = r;
     cx.spawn(async (cx) => {
       try {
         if (!(await fileExists(abs))) { this.flash(`No such file: ${p}`, cx); return; }
-        const openTabs = shared("file-editor.openTabs") ?? {};
-        const live = liveOpenTab(openTabs, abs, spaces());
-        if (live) { run("tab.select", { id: live }); return; }
-        // A record whose tab is gone (closed before file-editor pruned it): drop it, so the first click opens the file.
-        if (openTabs[abs]) setShared("file-editor.openTabs", withoutStale(openTabs, abs));
-        const name = file.slice(file.lastIndexOf("/") + 1);
-        const space = this.place?.space;
-        run("tab.new", { name, ...(space ? { space } : {}), mod: "file-editor", props: { folder, file } });
+        // The powertools file editor (editor-links installed): the file opens in an editor of the current space, as a path in a
+        // terminal does: the editor of this chat's tab, else another editor of the space (focused), else a new editor pane beside
+        // this chat (or the focused pane, for a chat in a layout block: no tab of its own). `file-editor.open` says which file.
+        if ((await readTextFile(`${appHome()}/mods/editor-links/mod.json`)) !== null) {
+          const me = this.myPane();
+          const space = this.place?.space ?? focused()?.space ?? null;
+          const inSpace = new Set((spaces().find((sp) => sp.id === space)?.tabs ?? []).map((t) => t.id));
+          const editors = panes().filter((q) => q.mod === "file-editor" && (inSpace.size === 0 || inSpace.has(q.tab)));
+          const editor = editors.find((q) => q.tab === me?.tab) ?? editors[0] ?? null;
+          if (editor) {
+            setShared("file-editor.open", { tab: editor.tab, path: abs, on: null, at: Date.now(), select: null });
+            run("pane.focus", { pane: editor.pane });
+            return;
+          }
+          const beside = me ?? (focused()?.pane ? { pane: focused().pane, tab: focused().tab } : null);
+          if (beside?.tab) {
+            setShared("file-editor.open", { tab: beside.tab, path: abs, on: null, at: Date.now(), select: null });
+            run("pane.split", { pane: beside.pane, direction: "right", mod: "file-editor", props: { tab: beside.tab } });
+            return;
+          }
+          this.flash("Open a tab first: no pane to show the file beside", cx);
+          return;
+        }
+        this.flash("Install editor-links (the powertools file editor) to open files here", cx);
       } catch (e) {
         this.flash(`open ${p}: ${message(e)}`, cx);
       }

@@ -44,7 +44,7 @@ import { space } from "./space.js";
 import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLabels, widgetTray } from "./chrome.js";
 import { openFile } from "./files.js";
 import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
-import { linkSelect, resolveLink } from "./links.js";
+import { autolinkPaths, linkSelect, resolveLink } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
 import { countUse, mergeUses, rankModels } from "./model-usage.js";
@@ -120,6 +120,9 @@ export default class HerdrChat extends View {
     this.uid = `v${++VIEWS}`;
     owners.set(this.uid, this);
     this.svgSizes = new Map(); // image path → {w, h} | null (loading)
+    this.pathExists = new Map(); // a file path in a reply (abs) → true | false | null (being checked)
+    this.pathWanted = new Set(); // paths to check (loadPaths)
+    this.pathsV = 0; // bumped when checks land: finished markdown blocks (CodeView props) pick up the new links
     this.thumbsSeen = null; // debug only: image path → [[ms, w, h]…], the boxes its thumbnail was drawn at
     this.widthPt = 0; // the chat's width as reported (window pt); `width` is in layout px
     this.homeDir = home();
@@ -414,6 +417,7 @@ export default class HerdrChat extends View {
     }
     if (this.conn.status === "connected" && this.store.loaded) this.syncTheme(cx);
     if (this.svgWanted?.size) this.loadSizes(cx);
+    if (this.pathWanted.size) this.loadPaths(cx);
     if (Date.now() - (this.sweptAt ?? 0) > 30000) this.sweepOrphans(cx);
     // Elapsed seconds (thinking, the activity line) while Pi works: data, once a second.
     const sec = Math.floor(Date.now() / 1000);
@@ -805,7 +809,7 @@ export default class HerdrChat extends View {
     const cur = this.codeViews.get(key);
     const block = b ?? cur?.block;
     if (!block) return;
-    const props = block.type === "markdown" ? { owner: this.uid, key, markdown: block.text ?? "", id: `md-${key.replace(":", "-")}` }
+    const props = block.type === "markdown" ? { owner: this.uid, key, markdown: block.text ?? "", id: `md-${key.replace(":", "-")}`, pathsV: this.pathsV }
       : { owner: this.uid, key, lang: block.lang ?? null, code: block.code ?? "", lines: block.lines ?? null,
         full: this.expanded.has(`code:${key}`), copied: this.copiedAt.has(`code:${key}`) };
     if (!cur) {
@@ -814,7 +818,7 @@ export default class HerdrChat extends View {
       return;
     }
     const p = cur.props;
-    if (p.markdown === props.markdown && p.code === props.code && p.lang === props.lang && p.full === props.full && p.copied === props.copied && (p.lines?.length ?? 0) === (props.lines?.length ?? 0)) return;
+    if (p.markdown === props.markdown && p.pathsV === props.pathsV && p.code === props.code && p.lang === props.lang && p.full === props.full && p.copied === props.copied && (p.lines?.length ?? 0) === (props.lines?.length ?? 0)) return;
     cur.props = props;
     cur.block = block;
     cur.entity.set_props(props);
@@ -1733,6 +1737,31 @@ export default class HerdrChat extends View {
     });
   }
 
+  // A bare file path in a reply, as a link once its file is known to exist (links.js autolinkPaths; rich.js prose). A path
+  // not checked yet stays plain: loadPaths reads it (off render), and the next render has the answer.
+  autolink(text) {
+    return autolinkPaths(text, {
+      cwd: this.cwd ?? this.store.state.cwd ?? home(), home: home(),
+      exists: (abs) => this.pathExists.get(abs),
+      want: (abs) => { if (!this.pathExists.has(abs)) { this.pathExists.set(abs, null); this.pathWanted.add(abs); } },
+    });
+  }
+
+  loadPaths(cx) {
+    const want = [...this.pathWanted];
+    this.pathWanted.clear();
+    cx.spawn(async (cx) => {
+      for (const abs of want) {
+        // The same check as openLink: a file over the read limit, or not readable as text, still exists.
+        const present = await readTextFile(abs).then((t) => t !== null, () => true);
+        this.pathExists.set(abs, present);
+      }
+      this.pathsV += 1;
+      this.syncCode(cx);
+      cx.notify();
+    });
+  }
+
   // A link in message text (mine): a web address goes to the browser, a file path to the file viewer.
   openLink(url, cx) {
     const r = resolveLink(url, this.cwd ?? this.store.state.cwd ?? home(), home());
@@ -2397,7 +2426,7 @@ export default class HerdrChat extends View {
       toggle: (id, cx) => this.toggle(id, cx), more: (id, cx) => this.more(id, cx),
       copy: (id, text, cx) => this.copy(id, text, cx), copied: (id) => this.copiedAt.has(id),
       enlarge: (p, size, cx) => this.enlarge(p, size, cx), svgSize: (p) => this.svgSize(p), traceThumb: (p, w, h) => this.thumbsSeen?.add(p, w, h),
-      openLink: (u, cx) => this.openLink(u, cx),
+      openLink: (u, cx) => this.openLink(u, cx), autolink: (t) => this.autolink(t),
       quoteSel: (id, sel, src, cx) => this.quoteSel(id, sel, src, cx),
       openFile: (p, line, cx) => this.openFile(p, line, cx), editResend: (it, cx) => this.editResend(it, cx),
       setHover: (id, on, cx) => this.setHover(id, on, cx), svgHover: this.svgHover ?? null,

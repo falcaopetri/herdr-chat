@@ -1,7 +1,7 @@
 // Links in message text: what a URL points at (web, ignored, or a file and its folder).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { linkSelect, resolveLink } from "../../herdr-app/mods/chat/links.js";
+import { autolinkPaths, linkSelect, resolveLink } from "../../herdr-app/mods/chat/links.js";
 
 const R = (u: string) => resolveLink(u, "/w/proj/", "/home/me");
 test("web and custom schemes", () => {
@@ -36,4 +36,50 @@ test("absolute path outside cwd opens in its own folder", () => {
 test("file:// URL, ~/ and percent-encoding", () => {
   assert.equal(R("file:///w/proj/a%20b.md").abs, "/w/proj/a b.md");
   assert.equal(R("~/n.md").abs, "/home/me/n.md");
+});
+
+// A bare file path in a reply is a link when the file exists (autolinkPaths, the chat's autolink).
+const HAVE = new Set(["/tmp/hd19-teste/longo.ts", "/w/proj/src/foo.ts", "/w/proj/a b.md", "/home/me/n.md"]);
+const AL = (text: string, wanted: string[] = []) =>
+  autolinkPaths(text, { cwd: "/w/proj", home: "/home/me", exists: (abs) => (HAVE.has(abs) ? true : undefined), want: (abs) => wanted.push(abs) });
+test("an absolute path with :line becomes a link to the same path (openLink opens it on the line)", () => {
+  assert.equal(AL("Veja /tmp/hd19-teste/longo.ts:60 agora."), "Veja [/tmp/hd19-teste/longo.ts:60](</tmp/hd19-teste/longo.ts:60>) agora.");
+  assert.equal(resolveLink("/tmp/hd19-teste/longo.ts:60", "/w/proj", "/home/me").line, 60);
+});
+test("relative paths, ~/ and :line:col; the punctuation around them stays outside the link", () => {
+  assert.equal(AL("em src/foo.ts:12:3, ok"), "em [src/foo.ts:12:3](<src/foo.ts:12:3>), ok");
+  assert.equal(AL("(src/foo.ts)."), "([src/foo.ts](<src/foo.ts>)).");
+  assert.equal(AL("**src/foo.ts**"), "**[src/foo.ts](<src/foo.ts>)**");
+  assert.equal(AL("~/n.md"), "[~/n.md](<~/n.md>)");
+});
+test("a bare path with a space is left plain: its end is not clear in a sentence", () => {
+  assert.equal(AL("/w/proj/a b.md"), "/w/proj/a b.md");
+});
+test("inline code: `path:12` is the same link, its code kept", () => {
+  assert.equal(AL("veja `src/foo.ts:12`"), "veja [`src/foo.ts:12`](<src/foo.ts:12>)");
+  assert.equal(AL("`npm test`"), "`npm test`");
+});
+test("no false links: URLs, schemes, localhost, times, versions, dates, words", () => {
+  const plain = "https://x.dev/tmp/hd19-teste/longo.ts:60 localhost:3000 10:30 v1.2.3 1.5/2.0 2026/12/11 and/or tel:+5511 mailto:a@b.c C:/x/y.ts";
+  assert.equal(AL(plain), plain);
+  assert.equal(AL("localhost:3000/a.ts"), "localhost:3000/a.ts");
+});
+test("a file that does not exist is not a link (its check is asked for)", () => {
+  const wanted: string[] = [];
+  assert.equal(AL("/nope/x.ts:3", wanted), "/nope/x.ts:3");
+  assert.deepEqual(wanted, ["/nope/x.ts"]);
+});
+test("a path not checked yet stays plain; the check is asked once per path", () => {
+  const wanted: string[] = [];
+  const pending = (text: string) => autolinkPaths(text, { cwd: "/w/proj", home: "/home/me", exists: () => undefined, want: (abs) => wanted.push(abs) });
+  assert.equal(pending("/tmp/hd19-teste/longo.ts"), "/tmp/hd19-teste/longo.ts");
+  assert.deepEqual(wanted, ["/tmp/hd19-teste/longo.ts"]);
+});
+test("fenced code blocks are left as they are; the text after them is linked", () => {
+  const text = "```\n/tmp/hd19-teste/longo.ts:60\n```\nfora /tmp/hd19-teste/longo.ts:60";
+  assert.equal(AL(text), "```\n/tmp/hd19-teste/longo.ts:60\n```\nfora [/tmp/hd19-teste/longo.ts:60](</tmp/hd19-teste/longo.ts:60>)");
+});
+test("an existing Markdown link, an image and an autolink are not touched", () => {
+  const text = "[a](/tmp/hd19-teste/longo.ts:60) ![i](/tmp/hd19-teste/longo.ts) <https://x.dev/a.md>";
+  assert.equal(AL(text), text);
 });

@@ -2563,12 +2563,6 @@ function pickerDump(pk) {
   };
 }
 
-// A message on one line, for a picker row.
-function oneLine(text) {
-  const t = (text ?? "").replace(/\s+/g, " ").trim();
-  return t.length > 140 ? t.slice(0, 139).trimEnd() + "…" : t;
-}
-
 // A message another agent sent (cards.js draws it as a report card): an
 // `hc send` report (source external, or queued as a steer first) with its sender.
 function isReport(it) {

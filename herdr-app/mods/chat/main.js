@@ -45,8 +45,7 @@ import { space } from "./space.js";
 import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLabels, widgetTray } from "./chrome.js";
 import { openFile } from "./files.js";
 import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
-import { autolinkPaths, linkSelect, resolveLink } from "./links.js";
-const PATH_RECHECK = 30000; // ms: a path that was not there is looked for again
+import { autolinkPaths, linkSelect, resolveLink, unlinkPaths } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
 import { countUse, mergeUses, rankModels } from "./model-usage.js";
@@ -60,6 +59,7 @@ import { CodeView, owners } from "./codeview.js";
 import { Viewer, readSvgSize } from "./viewer.js";
 import { TermBar } from "./termbar.js";
 import { DEFAULT_PROVIDER, MOD, PROVIDERS, PROVIDER_NAMES, alpha, baseName, hexId, homeRel, icon, message, monoFont, plural, relTime, spansText, skillsOf, uiScale, spinner, tildePath, typedText, unwrapHc } from "./util.js";
+const PATH_RECHECK = 30000; // ms: a path that was not there is looked for again
 
 const COL_MAX = 800;
 const FAST_MS = 10_000; // how long a new chat or host is polled fast (100 ms) for its place and its host's hiding
@@ -1015,9 +1015,9 @@ export default class HerdrChat extends View {
   // timelineBounds: the wrapper's bounds, from its mouse events; quotes: the chips [{text, field}], field = that
   // chip's comment InputState.
   quoteSel(id, sel, src, cx) {
-    this.rawSel = sel ? pickQuote(src, sel) : null; // chat.copyraw
+    this.rawSel = sel ? unlinkPaths(pickQuote(src, sel)) : null; // chat.copyraw
     if (!sel) { if (this.replyPill?.id === id) { this.replyPill = null; cx.notify(); } return; } // cleared (lastSelection stays: a press may race it)
-    const text = pickQuote(src, sel);
+    const text = unlinkPaths(pickQuote(src, sel));
     if (!text) return;
     const b = this.timelineBounds, p = sel.position;
     this.replyPill = { id, text, x: p ? p.x - (b?.x ?? 0) : 24, y: p ? p.y - (b?.y ?? 0) : 24 };
@@ -1776,16 +1776,21 @@ export default class HerdrChat extends View {
     });
   }
 
+  // Checks the wanted paths. Only a file that turned up changes any text, so only then do the finished answers (CodeView
+  // props, pathsV) and the chat redraw; a missing file is looked for again on a later render (PATH_RECHECK).
   loadPaths(cx) {
     const want = [...this.pathWanted];
     this.pathWanted.clear();
     cx.spawn(async (cx) => {
+      let found = false;
       for (const abs of want) {
         // The same check as openLink: a file over the read limit, or not readable as text, still exists.
         const present = await readTextFile(abs).then((t) => t !== null, () => true);
         this.pathExists.set(abs, present);
         this.pathAt.set(abs, Date.now());
+        found ||= present;
       }
+      if (!found) return;
       this.pathsV += 1;
       this.syncCode(cx);
       cx.notify();

@@ -57,20 +57,27 @@ function fileTarget(core, cwd, home, exists, want) {
   return state ? { core, abs: r.abs } : null;
 }
 
+// The Markdown links autolinkPaths made, back to the text they were made from (a quote is cut from the linked text).
+export function unlinkPaths(text) {
+  return text.replace(/\[(`?)([^\]\n`]+)\1\]\(<([^>\n]*)>\)/g, (m, tick, inner, dest) => (dest === inner ? `${tick}${inner}${tick}` : m));
+}
+
 export function autolinkPaths(text, { cwd, home, exists, want }) {
-  let fence = null, prevBlank = true, indented = false;
+  let fence = null, fenceQuoted = false, prevBlank = true, indented = false;
   return text.split("\n").map((line) => {
     const blank = !line.trim();
+    const quoted = /^\s*>/.test(line);
     const body = line.replace(/^(\s*>)+ ?/, ""); // a quote's > markers
     const f = FENCE.exec(body);
     const code = !blank && /^( {4}|\t)/.test(line) && (prevBlank || indented);
     prevBlank = blank;
     indented = code;
+    if (fence && fenceQuoted && !quoted) fence = null; // a quote ends at its first line without >
     if (fence) {
       if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !body.trim().slice(f[1].length).trim()) fence = null;
       return line;
     }
-    if (f) { fence = f[1]; return line; }
+    if (f) { fence = f[1]; fenceQuoted = quoted; return line; }
     if (code) return line;
     return line.replace(TOKEN, (tok) => {
       if (tok[0] === "`") {
@@ -79,6 +86,9 @@ export function autolinkPaths(text, { cwd, home, exists, want }) {
         return fileTarget(inner, cwd, home, exists, want) ? `[\`${inner}\`](<${inner}>)` : tok;
       }
       const [, pre, core, post] = CORE.exec(tok);
+      // **`path`** (a marker around inline code): the code span is the link
+      const span = /^`([^`]+)`$/.exec(core);
+      if (span && fileTarget(span[1], cwd, home, exists, want)) return `${pre}[\`${span[1]}\`](<${span[1]}>)${post}`;
       if (!core || !fileTarget(core, cwd, home, exists, want)) return tok;
       return `${pre}[${core}](<${core}>)${post}`;
     });

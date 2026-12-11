@@ -1,7 +1,7 @@
 // Links in message text: what a URL points at (web, ignored, or a file and its folder).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autolinkPaths, linkSelect, resolveLink } from "../../herdr-app/mods/chat/links.js";
+import { autolinkPaths, linkSelect, resolveLink, unlinkPaths } from "../../herdr-app/mods/chat/links.js";
 
 const R = (u: string) => resolveLink(u, "/w/proj/", "/home/me");
 test("web and custom schemes", () => {
@@ -91,4 +91,18 @@ test("a fence inside a > quote is code too", () => {
 });
 test("a code span of two backticks is left alone", () => {
   assert.equal(AL("``a src/foo.ts b`` e `src/foo.ts`"), "``a src/foo.ts b`` e [`src/foo.ts`](<src/foo.ts>)");
+});
+test("a path that is not there stays plain and is not asked for again in the same pass", () => {
+  const wanted: string[] = [];
+  const text = autolinkPaths("veja /tmp/hd19-teste/longo.ts:60", { cwd: "/w/proj", home: "/home/me", exists: () => false, want: (abs) => wanted.push(abs) });
+  assert.equal(text, "veja /tmp/hd19-teste/longo.ts:60");
+  assert.deepEqual(wanted, []);
+});
+test("bold inline code is a link; a quote that ends before a fence's close ends it", () => {
+  assert.equal(AL("**`src/foo.ts`**"), "**[`src/foo.ts`](<src/foo.ts>)**");
+  assert.equal(AL("> ```\n> src/foo.ts\n\nsrc/foo.ts"), "> ```\n> src/foo.ts\n\n[src/foo.ts](<src/foo.ts>)");
+});
+test("unlinkPaths gives back the text a quote was made from", () => {
+  assert.equal(unlinkPaths("see [src/foo.ts:12](<src/foo.ts:12>) and [`src/foo.ts`](<src/foo.ts>) and [a](<b>)"), "see src/foo.ts:12 and `src/foo.ts` and [a](<b>)");
+  assert.equal(unlinkPaths(AL("veja src/foo.ts:12 e `src/foo.ts`")), "veja src/foo.ts:12 e `src/foo.ts`");
 });

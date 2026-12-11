@@ -2,7 +2,8 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    # task/* : the Herdr dotfiles' bin/fork-check pushes a task branch here and waits for this run.
+    branches: [main, 'task/**']
 
 jobs:
   test:

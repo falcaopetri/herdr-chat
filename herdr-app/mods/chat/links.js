@@ -29,11 +29,12 @@ export function linkSelect(r) {
 // Bare file paths in a reply, as links (autolinkPaths below): the same links a Markdown link to the file is, so a click
 // opens it (openLink). A path is a token with a slash (absolute, ~/, ./, ../ or folder/file.ext), a file extension, and
 // an optional :line or :line:col. Not linked: a URL or any scheme, a path with other characters, and a file that is not
-// there. Left alone: fenced code blocks (code is copied as it is), existing Markdown links and autolinks, and indented code.
+// there. Left alone: fenced code blocks (also inside a > quote), indented code (4 spaces or a tab after a blank line, so a
+// list's own indented lines are left alone too), existing Markdown links and autolinks, and code spans of two or more backticks.
 // `exists(abs)` answers true, false, or undefined when not checked yet (then `want(abs)` asks for a check, and the path
 // stays plain until a later render).
 const FENCE = /^\s*(`{3,}|~{3,})/;
-const TOKEN = /`[^`\n]+`|\[[^\]\n]*\]\([^)\n]*\)|<[^>\n]*>|[a-z][a-z0-9+.-]*:\/\/\S*|\S+/gi;
+const TOKEN = /(`+)[^\n]*?\1|\[[^\]\n]*\]\([^)\n]*\)|<[^>\n]*>|[a-z][a-z0-9+.-]*:\/\/\S*|\S+/gi;
 const CORE = /^([(\["'*_{]*)(.*?)([)\]"'*_}.,;:!?]*)$/s;
 const PATH = /^[\p{L}\p{N}_.@+~%\/-]+$/u;
 const EXT = /\/[^/]*\.\p{L}[\p{L}\p{N}]{0,9}$/u;
@@ -57,16 +58,23 @@ function fileTarget(core, cwd, home, exists, want) {
 }
 
 export function autolinkPaths(text, { cwd, home, exists, want }) {
-  let fence = null;
+  let fence = null, prevBlank = true, indented = false;
   return text.split("\n").map((line) => {
-    const f = FENCE.exec(line);
+    const blank = !line.trim();
+    const body = line.replace(/^(\s*>)+ ?/, ""); // a quote's > markers
+    const f = FENCE.exec(body);
+    const code = !blank && /^( {4}|\t)/.test(line) && (prevBlank || indented);
+    prevBlank = blank;
+    indented = code;
     if (fence) {
-      if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !line.trim().slice(f[1].length).trim()) fence = null;
+      if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !body.trim().slice(f[1].length).trim()) fence = null;
       return line;
     }
     if (f) { fence = f[1]; return line; }
+    if (code) return line;
     return line.replace(TOKEN, (tok) => {
       if (tok[0] === "`") {
+        if (/^`+/.exec(tok)[0].length !== 1) return tok;
         const inner = tok.slice(1, -1);
         return fileTarget(inner, cwd, home, exists, want) ? `[\`${inner}\`](<${inner}>)` : tok;
       }

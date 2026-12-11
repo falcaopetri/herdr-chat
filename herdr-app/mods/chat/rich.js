@@ -16,11 +16,13 @@ export const LINE_H = 19;
 
 // A link to a file opens it in the file viewer (c.openLink, main.js).
 export const prose = (id, text, c) => {
-  // Bare file paths become links (links.js autolinkPaths) when the chat gives c.autolink.
-  const el = TextView.markdown(id, c?.autolink ? c.autolink(text) : text).selectable(true);
+  // Bare file paths become links first (links.js autolinkPaths, c.autolink): the view draws, and a selection is cut from,
+  // that same text.
+  const src = c?.autolink ? c.autolink(text) : text;
+  const el = TextView.markdown(id, src).selectable(true);
   const linked = c?.openLink ? el.on_link_click((url, cx) => c.openLink(url, cx)) : el;
   // A settled selection offers Reply (c.quoteSel, main.js); null when it is cleared.
-  return c?.quoteSel ? linked.on_selection_change((sel, cx) => c.quoteSel(id, sel, text, cx)) : linked;
+  return c?.quoteSel ? linked.on_selection_change((sel, cx) => c.quoteSel(id, sel, src, cx)) : linked;
 };
 
 // Markdown → the chunks drawn one TextView each, so the space between
@@ -81,6 +83,7 @@ function edges(b) {
 export function blocks(it, c) {
   const list = it.blocks?.length ? it.blocks : [{ type: "markdown", text: it.text ?? "" }];
   let prev = null;
+  const ca = c.linkPaths ? { ...c, autolink: c.linkPaths } : c; // an answer's text only: a user's message is not linked
   return v_flex().min_w(0).children(list.map((b, i) => {
     const key = `${it.id}:${i}`;
     const e = edges(b);
@@ -89,7 +92,7 @@ export function blocks(it, c) {
     let el;
     if (b.type === "code") el = (!b.open && c.codeView?.(key)) || codeCard(key, b.lang, b.code ?? "", b.lines, b.open, c);
     else if (b.type === "mermaid") el = mermaid(key, b, c);
-    else el = c.codeView?.(key) || markdown(`md-${it.id}-${i}`, b.text, c);
+    else el = c.codeView?.(key) || markdown(`md-${it.id}-${i}`, b.text, ca);
     return div().pt(gap).child(el);
   }));
 }

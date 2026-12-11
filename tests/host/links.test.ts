@@ -83,3 +83,12 @@ test("an existing Markdown link, an image and an autolink are not touched", () =
   const text = "[a](/tmp/hd19-teste/longo.ts:60) ![i](/tmp/hd19-teste/longo.ts) <https://x.dev/a.md>";
   assert.equal(AL(text), text);
 });
+test("indented code (4 spaces or a tab after a blank line) is left alone; a path in the text is linked", () => {
+  assert.equal(AL("texto\n\n    cat src/foo.ts\n\tsrc/foo.ts\n\nfora src/foo.ts"), "texto\n\n    cat src/foo.ts\n\tsrc/foo.ts\n\nfora [src/foo.ts](<src/foo.ts>)");
+});
+test("a fence inside a > quote is code too", () => {
+  assert.equal(AL("> ```\n> src/foo.ts\n> ```\nsrc/foo.ts"), "> ```\n> src/foo.ts\n> ```\n[src/foo.ts](<src/foo.ts>)");
+});
+test("a code span of two backticks is left alone", () => {
+  assert.equal(AL("``a src/foo.ts b`` e `src/foo.ts`"), "``a src/foo.ts b`` e [`src/foo.ts`](<src/foo.ts>)");
+});

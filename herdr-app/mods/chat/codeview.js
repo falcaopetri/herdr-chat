@@ -147,7 +147,7 @@ export class CodeView extends View {
     // tail's do (rich.js prose → c.openLink). Without this the link click has no handler and does nothing.
     if (p.markdown != null) return markdown(p.id, p.markdown, {
       openLink: (u, cx) => owners.get(p.owner)?.openLink(u, cx),
-      autolink: (t) => owners.get(p.owner)?.autolink(t) ?? t,
+      autolink: (t) => owners.get(p.owner)?.autolink(t) ?? t, // an answer's block (the chat's linkPaths in rich.js blocks)
     });
     const t = theme();
     const key = p.key;

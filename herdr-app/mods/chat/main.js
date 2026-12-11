@@ -46,6 +46,7 @@ import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLab
 import { openFile } from "./files.js";
 import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
 import { autolinkPaths, linkSelect, resolveLink } from "./links.js";
+const PATH_RECHECK = 30000; // ms: a path that was not there is looked for again
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
 import { countUse, mergeUses, rankModels } from "./model-usage.js";
@@ -122,6 +123,7 @@ export default class HerdrChat extends View {
     owners.set(this.uid, this);
     this.svgSizes = new Map(); // image path → {w, h} | null (loading)
     this.pathExists = new Map(); // a file path in a reply (abs) → true | false | null (being checked)
+    this.pathAt = new Map(); // when a path was checked (a false answer is checked again after PATH_RECHECK ms)
     this.pathWanted = new Set(); // paths to check (loadPaths)
     this.pathsV = 0; // bumped when checks land: finished markdown blocks (CodeView props) pick up the new links
     this.thumbsSeen = null; // debug only: image path → [[ms, w, h]…], the boxes its thumbnail was drawn at
@@ -1766,8 +1768,11 @@ export default class HerdrChat extends View {
   autolink(text) {
     return autolinkPaths(text, {
       cwd: this.cwd ?? this.store.state.cwd ?? home(), home: home(),
-      exists: (abs) => this.pathExists.get(abs),
-      want: (abs) => { if (!this.pathExists.has(abs)) { this.pathExists.set(abs, null); this.pathWanted.add(abs); } },
+      exists: (abs) => {
+        const v = this.pathExists.get(abs);
+        return v === false && Date.now() - (this.pathAt.get(abs) ?? 0) > PATH_RECHECK ? undefined : v;
+      },
+      want: (abs) => { if (this.pathExists.get(abs) !== null) { this.pathExists.set(abs, null); this.pathWanted.add(abs); } },
     });
   }
 
@@ -1779,6 +1784,7 @@ export default class HerdrChat extends View {
         // The same check as openLink: a file over the read limit, or not readable as text, still exists.
         const present = await readTextFile(abs).then((t) => t !== null, () => true);
         this.pathExists.set(abs, present);
+        this.pathAt.set(abs, Date.now());
       }
       this.pathsV += 1;
       this.syncCode(cx);
@@ -2450,7 +2456,7 @@ export default class HerdrChat extends View {
       toggle: (id, cx) => this.toggle(id, cx), more: (id, cx) => this.more(id, cx),
       copy: (id, text, cx) => this.copy(id, text, cx), copied: (id) => this.copiedAt.has(id),
       enlarge: (p, size, cx) => this.enlarge(p, size, cx), svgSize: (p) => this.svgSize(p), traceThumb: (p, w, h) => this.thumbsSeen?.add(p, w, h),
-      openLink: (u, cx) => this.openLink(u, cx), autolink: (t) => this.autolink(t),
+      openLink: (u, cx) => this.openLink(u, cx), linkPaths: (t) => this.autolink(t),
       quoteSel: (id, sel, src, cx) => this.quoteSel(id, sel, src, cx),
       openFile: (p, line, cx) => this.openFile(p, line, cx), editResend: (it, cx) => this.editResend(it, cx),
       setHover: (id, on, cx) => this.setHover(id, on, cx), svgHover: this.svgHover ?? null,

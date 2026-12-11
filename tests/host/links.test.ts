@@ -41,7 +41,7 @@ test("file:// URL, ~/ and percent-encoding", () => {
 // A bare file path in a reply is a link when the file exists (autolinkPaths, the chat's autolink).
 const HAVE = new Set(["/tmp/hd19-teste/longo.ts", "/w/proj/src/foo.ts", "/w/proj/a b.md", "/home/me/n.md"]);
 const AL = (text: string, wanted: string[] = []) =>
-  autolinkPaths(text, { cwd: "/w/proj", home: "/home/me", exists: (abs) => (HAVE.has(abs) ? true : undefined), want: (abs) => wanted.push(abs) });
+  autolinkPaths(text, { cwd: "/w/proj", home: "/home/me", exists: (abs: string) => (HAVE.has(abs) ? true : undefined), want: (abs: string) => wanted.push(abs) });
 test("an absolute path with :line becomes a link to the same path (openLink opens it on the line)", () => {
   assert.equal(AL("Veja /tmp/hd19-teste/longo.ts:60 agora."), "Veja [/tmp/hd19-teste/longo.ts:60](</tmp/hd19-teste/longo.ts:60>) agora.");
   assert.equal(resolveLink("/tmp/hd19-teste/longo.ts:60", "/w/proj", "/home/me").line, 60);
@@ -71,7 +71,7 @@ test("a file that does not exist is not a link (its check is asked for)", () => 
 });
 test("a path not checked yet stays plain; the check is asked once per path", () => {
   const wanted: string[] = [];
-  const pending = (text: string) => autolinkPaths(text, { cwd: "/w/proj", home: "/home/me", exists: () => undefined, want: (abs) => wanted.push(abs) });
+  const pending = (text: string) => autolinkPaths(text, { cwd: "/w/proj", home: "/home/me", exists: () => undefined, want: (abs: string) => wanted.push(abs) });
   assert.equal(pending("/tmp/hd19-teste/longo.ts"), "/tmp/hd19-teste/longo.ts");
   assert.deepEqual(wanted, ["/tmp/hd19-teste/longo.ts"]);
 });

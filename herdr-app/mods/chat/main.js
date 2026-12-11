@@ -44,7 +44,7 @@ import { space } from "./space.js";
 import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLabels, widgetTray } from "./chrome.js";
 import { openFile } from "./files.js";
 import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
-import { resolveLink } from "./links.js";
+import { linkSelect, resolveLink } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
 import { countUse, mergeUses, rankModels } from "./model-usage.js";
@@ -1756,13 +1756,13 @@ export default class HerdrChat extends View {
           const editors = panes().filter((q) => q.mod === "file-editor" && (inSpace.size === 0 || inSpace.has(q.tab)));
           const editor = editors.find((q) => q.tab === me?.tab) ?? editors[0] ?? null;
           if (editor) {
-            setShared("file-editor.open", { tab: editor.tab, path: abs, on: null, at: Date.now(), select: null });
+            setShared("file-editor.open", { tab: editor.tab, path: abs, on: null, at: Date.now(), select: linkSelect(r) });
             run("pane.focus", { pane: editor.pane });
             return;
           }
           const beside = me ?? (focused()?.pane ? { pane: focused().pane, tab: focused().tab } : null);
           if (beside?.tab) {
-            setShared("file-editor.open", { tab: beside.tab, path: abs, on: null, at: Date.now(), select: null });
+            setShared("file-editor.open", { tab: beside.tab, path: abs, on: null, at: Date.now(), select: linkSelect(r) });
             run("pane.split", { pane: beside.pane, direction: "right", mod: "file-editor", props: { tab: beside.tab } });
             return;
           }

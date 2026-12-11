@@ -25,3 +25,54 @@ export function resolveLink(url, cwd, home) {
 export function linkSelect(r) {
   return r.kind === "file" && r.line ? { line: r.line, start: 0, end: 0 } : null;
 }
+
+// Bare file paths in a reply, as links (autolinkPaths below): the same links a Markdown link to the file is, so a click
+// opens it (openLink). A path is a token with a slash (absolute, ~/, ./, ../ or folder/file.ext), a file extension, and
+// an optional :line or :line:col. Not linked: a URL or any scheme, a path with other characters, and a file that is not
+// there. Left alone: fenced code blocks (code is copied as it is), existing Markdown links and autolinks, and indented code.
+// `exists(abs)` answers true, false, or undefined when not checked yet (then `want(abs)` asks for a check, and the path
+// stays plain until a later render).
+const FENCE = /^\s*(`{3,}|~{3,})/;
+const TOKEN = /`[^`\n]+`|\[[^\]\n]*\]\([^)\n]*\)|<[^>\n]*>|[a-z][a-z0-9+.-]*:\/\/\S*|\S+/gi;
+const CORE = /^([(\["'*_{]*)(.*?)([)\]"'*_}.,;:!?]*)$/s;
+const PATH = /^[\p{L}\p{N}_.@+~%\/-]+$/u;
+const EXT = /\/[^/]*\.\p{L}[\p{L}\p{N}]{0,9}$/u;
+
+// The path part of a candidate, when it is one: {p, line} (line: null when none), else null.
+function pathPart(s) {
+  const m = /^(.*?)(?::(\d+)(?::\d+)?)?$/s.exec(s);
+  const p = m[1];
+  if (!p || p.includes("://") || !PATH.test(p) || !p.includes("/") || !EXT.test(p)) return null;
+  return { p, line: m[2] ? Number(m[2]) : null };
+}
+
+// What a token links to: {core, abs} when it is a file path that exists, else null (`exists` is asked; `want` on the unknown).
+function fileTarget(core, cwd, home, exists, want) {
+  if (!pathPart(core)) return null;
+  const r = resolveLink(core, cwd, home);
+  if (r.kind !== "file") return null;
+  const state = exists(r.abs);
+  if (state === undefined) { want(r.abs); return null; }
+  return state ? { core, abs: r.abs } : null;
+}
+
+export function autolinkPaths(text, { cwd, home, exists, want }) {
+  let fence = null;
+  return text.split("\n").map((line) => {
+    const f = FENCE.exec(line);
+    if (fence) {
+      if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !line.trim().slice(f[1].length).trim()) fence = null;
+      return line;
+    }
+    if (f) { fence = f[1]; return line; }
+    return line.replace(TOKEN, (tok) => {
+      if (tok[0] === "`") {
+        const inner = tok.slice(1, -1);
+        return fileTarget(inner, cwd, home, exists, want) ? `[\`${inner}\`](<${inner}>)` : tok;
+      }
+      const [, pre, core, post] = CORE.exec(tok);
+      if (!core || !fileTarget(core, cwd, home, exists, want)) return tok;
+      return `${pre}[${core}](<${core}>)${post}`;
+    });
+  }).join("\n");
+}

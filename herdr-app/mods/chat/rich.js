@@ -16,7 +16,8 @@ export const LINE_H = 19;
 
 // A link to a file opens it in the file viewer (c.openLink, main.js).
 export const prose = (id, text, c) => {
-  const el = TextView.markdown(id, text).selectable(true);
+  // Bare file paths become links (links.js autolinkPaths) when the chat gives c.autolink.
+  const el = TextView.markdown(id, c?.autolink ? c.autolink(text) : text).selectable(true);
   const linked = c?.openLink ? el.on_link_click((url, cx) => c.openLink(url, cx)) : el;
   // A settled selection offers Reply (c.quoteSel, main.js); null when it is cleared.
   return c?.quoteSel ? linked.on_selection_change((sel, cx) => c.quoteSel(id, sel, text, cx)) : linked;

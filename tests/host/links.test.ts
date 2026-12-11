@@ -94,7 +94,7 @@ test("a code span of two backticks is left alone", () => {
 });
 test("a path that is not there stays plain and is not asked for again in the same pass", () => {
   const wanted: string[] = [];
-  const text = autolinkPaths("veja /tmp/hd19-teste/longo.ts:60", { cwd: "/w/proj", home: "/home/me", exists: () => false, want: (abs) => wanted.push(abs) });
+  const text = autolinkPaths("veja /tmp/hd19-teste/longo.ts:60", { cwd: "/w/proj", home: "/home/me", exists: () => false, want: (abs: string) => wanted.push(abs) });
   assert.equal(text, "veja /tmp/hd19-teste/longo.ts:60");
   assert.deepEqual(wanted, []);
 });

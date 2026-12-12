@@ -42,6 +42,8 @@ const TOKEN = /(`+)[^\n]*?\1|\[[^\]\n]*\]\([^)\n]*\)|<[^>\n]*>|[a-z][a-z0-9+.-]*
 const CORE = /^([(\["'*_{]*)(.*?)([)\]"'*_}.,;:!?]*)$/s;
 const PATH = /^[\p{L}\p{N}_.@+~%\/-]+$/u;
 const EXT = /\/[^/]*\.\p{L}[\p{L}\p{N}]{0,9}$/u;
+// Whether a path has a file extension (a letter after the last dot of its last name): the chat's file check reads it too.
+export const hasExt = (abs) => EXT.test(abs);
 // An absolute or ~/ path may have spaces: at most this many words after its first token.
 const MAX_WORDS = 12;
 // Longer tokens and candidates are not paths: this keeps every regex and slice on a line short.
@@ -104,7 +106,8 @@ function linkToken(tok, at, line, ctx) {
   if (/^(~\/|\/)/.test(core)) {
     for (let k = 0; k < MAX_WORDS; k++) {
       const m = /^ \S+/.exec(line.slice(ends[ends.length - 1]));
-      if (!m || ends[ends.length - 1] + m[0].length - start > MAX_TOKEN) break;
+      // a run stops where the next absolute or ~/ path starts: that one is its own candidate
+      if (!m || /^ (~\/|\/)/.test(m[0]) || ends[ends.length - 1] + m[0].length - start > MAX_TOKEN) break;
       ends.push(ends[ends.length - 1] + m[0].length);
     }
   }
@@ -120,13 +123,15 @@ function linkToken(tok, at, line, ctx) {
 
 // A line with its file paths linked (linkToken for each token, left to right; a spaced path's words are not tokens again).
 function linkLine(line, { cwd, home, exists, want }) {
+  // MAX_CHECKS counts the asks (unknown answers, which cost a read); a cached answer is free.
   let budget = MAX_CHECKS;
   const ctx = {
-    cwd, home, want,
+    cwd, home,
+    want: (abs) => { if (budget > 0) { budget -= 1; want(abs); } },
     probe: (abs) => {
-      if (budget <= 0) return null;
-      budget -= 1;
-      return exists(abs);
+      const state = exists(abs);
+      if (state === undefined && budget <= 0) return null; // spent: not asked, stays plain
+      return state;
     },
   };
   let out = "", last = 0, skip = 0;

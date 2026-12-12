@@ -1,7 +1,7 @@
 // Links in message text: what a URL points at (web, ignored, or a file and its folder).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autolinkPaths, linkSelect, resolveLink, unlinkPaths } from "../../herdr-app/mods/chat/links.js";
+import { autolinkPaths, hasExt, linkSelect, resolveLink, unlinkPaths } from "../../herdr-app/mods/chat/links.js";
 
 const R = (u: string) => resolveLink(u, "/w/proj/", "/home/me");
 test("web and custom schemes", () => {
@@ -79,7 +79,7 @@ test("a spaced path whose longest run is not checked yet stays plain; each run i
   const wanted: string[] = [];
   const pending = autolinkPaths("/w/proj/q r.md s t.md", { cwd: "/w/proj", home: "/home/me", exists: () => undefined, want: (abs: string) => wanted.push(abs) });
   assert.equal(pending, "/w/proj/q r.md s t.md");
-  assert.deepEqual(wanted, ["/w/proj/q r.md s t.md", "/w/proj/q r.md", "/w/proj/q"]); // every unknown run is asked, longest first // every unknown run is asked, longest first
+  assert.deepEqual(wanted, ["/w/proj/q r.md s t.md", "/w/proj/q r.md", "/w/proj/q"]); // every unknown run is asked, longest first
 });
 test("a spaced path is not linked inside Markdown, code or fences", () => {
   assert.equal(ALS("[/w/proj/x y.md](</w/proj/x y.md>)"), "[/w/proj/x y.md](</w/proj/x y.md>)");
@@ -184,4 +184,16 @@ test("perf: a long line of prose with many slashes and a huge token stay fast an
   assert.ok(wanted.length <= 48 * 2, `asked ${wanted.length}`);
   assert.equal(autolinkPaths(prose, { cwd: "/w/proj", home: "/home/me", exists: () => false, want: () => {} }), prose);
   assert.ok(out.includes("/a/a/a"));
+});
+test("a line with many absolute paths links every one that exists (the runs stop at the next path)", () => {
+  const files = Array.from({ length: 20 }, (_, i) => `/w/proj/f${i}.ts`);
+  const out = autolinkPaths(files.join(" "), { cwd: "/w/proj", home: "/home/me", exists: (abs: string) => files.includes(abs), want: () => {} });
+  assert.equal((out.match(/\]\(</g) ?? []).length, 20);
+  const again = autolinkPaths("/w/a.md ".repeat(60), { cwd: "/w/proj", home: "/home/me", exists: () => true, want: () => {} });
+  assert.equal((again.match(/\]\(</g) ?? []).length, 60);
+});
+test("the extension rule is one definition: a folder name with a version is not a file", () => {
+  assert.equal(hasExt("/opt/homebrew/opt/python@3.12"), false);
+  assert.equal(hasExt("/w/proj/bin/install-check"), false);
+  assert.equal(hasExt("/w/proj/a.md"), true);
 });

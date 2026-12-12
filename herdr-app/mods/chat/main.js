@@ -45,7 +45,7 @@ import { space } from "./space.js";
 import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLabels, widgetTray } from "./chrome.js";
 import { openFile } from "./files.js";
 import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
-import { autolinkPaths, linkSelect, resolveLink, unlinkPaths } from "./links.js";
+import { autolinkPaths, hasExt, linkSelect, resolveLink, unlinkPaths } from "./links.js";
 import { Composer } from "./composer.js";
 import { Picker, menuView, slashItems, wheel as wheelMenu } from "./menus.js";
 import { countUse, mergeUses, rankModels } from "./model-usage.js";
@@ -1786,7 +1786,7 @@ export default class HerdrChat extends View {
       for (const abs of want) {
         // The same check as openLink: a file over the read limit, or not readable as text, still exists. A read that fails
         // for another reason (a folder, say) is a file only when its name has an extension: a path with none may be a folder.
-        const present = await readTextFile(abs).then((t) => t !== null, () => /\.[^/.]+$/.test(abs));
+        const present = await readTextFile(abs).then((t) => t !== null, () => hasExt(abs));
         this.pathExists.set(abs, present);
         this.pathAt.set(abs, Date.now());
         found ||= present;

@@ -27,39 +27,48 @@ export function linkSelect(r) {
 }
 
 // Bare file paths in a reply, as links (autolinkPaths below): the same links a Markdown link to the file is, so a click
-// opens it (openLink). A path is a token with a slash (absolute, ~/, ./, ../ or folder/file.ext), a file extension, and
-// an optional :line or :line:col. An absolute or ~/ path may have spaces (`/Users/me/Not Synced/x.md`): the longest run of
-// words that is an existing file. Not linked: a URL or any scheme, a path with other characters, and a file that is not
-// there. Left alone: fenced code blocks (also inside a > quote), indented code (4 spaces or a tab after a blank line, so a
-// list's own indented lines are left alone too), existing Markdown links and autolinks, and code spans of two or more backticks.
+// opens it (openLink). A path is a token with a slash (absolute, ~/, ./, ../ or folder/file.ext) and an optional :line or
+// :line:col; it is checked on the file system only when that shape passes (a cheap test, no regex that backtracks).
+// Linked when the file exists: a path with a file extension, or one word with no extension (`bin/install-check`). An
+// absolute or ~/ path may have spaces (`/Users/me/Not Synced/x.md`), and so may any path inside inline code: then the
+// longest run of words that is an existing file wins, and the path needs an extension. Not linked: a URL or any scheme,
+// a path with other characters, a file that is not there, and a line with more than MAX_CHECKS file checks.
 // `exists(abs)` answers true, false, or undefined when not checked yet (then `want(abs)` asks for a check, and the path
-// stays plain until a later render).
+// stays plain until a later render; a shorter path that does exist is linked at once).
+// Left alone: fenced code blocks (also inside a > quote), indented code (4 spaces or a tab after a blank line, so a
+// list's own indented lines are left alone too), existing Markdown links and autolinks, and code spans of two or more backticks.
 const FENCE = /^\s*(`{3,}|~{3,})/;
 const TOKEN = /(`+)[^\n]*?\1|\[[^\]\n]*\]\([^)\n]*\)|<[^>\n]*>|[a-z][a-z0-9+.-]*:\/\/\S*|\S+/gi;
 const CORE = /^([(\["'*_{]*)(.*?)([)\]"'*_}.,;:!?]*)$/s;
 const PATH = /^[\p{L}\p{N}_.@+~%\/-]+$/u;
 const EXT = /\/[^/]*\.\p{L}[\p{L}\p{N}]{0,9}$/u;
-// An absolute or ~/ path may have spaces (`/Users/me/Not Synced/x.md`): at most this many words after its first token.
+// An absolute or ~/ path may have spaces: at most this many words after its first token.
 const MAX_WORDS = 12;
+// Longer tokens and candidates are not paths: this keeps every regex and slice on a line short.
+const MAX_TOKEN = 300;
+// File checks (exists/want) per line: a long line of prose with many slashes asks for at most this many.
+const MAX_CHECKS = 48;
 
-// The path part of a candidate, when it is one: {p, line} (line: null when none), else null. A space is in it only when
-// it is an absolute or ~/ path, and every word between the spaces is a path word.
-function pathPart(s) {
+// The path part of a candidate, when it is one: {p, line} (line: null when none), else null. A path has a slash and a
+// letter; a space is in it only when it is a path with an extension (an absolute or ~/ path, or any one inside code), and
+// every word between the spaces is a path word. Without an extension it is one word.
+function pathPart(s, inCode) {
   const m = /^(.*?)(?::(\d+)(?::\d+)?)?$/s.exec(s);
   const p = m[1];
-  if (!p || p.includes("://") || !p.includes("/") || !EXT.test(p)) return null;
-  if (!p.split(" ").every((w) => PATH.test(w)) || (p.includes(" ") && !/^(~\/|\/)/.test(p))) return null;
+  if (!p || p.length > MAX_TOKEN || p.includes("://") || !p.includes("/") || !/\p{L}/u.test(p)) return null;
+  if (!p.split(" ").every((w) => PATH.test(w))) return null;
+  const spaced = p.includes(" "), ext = EXT.test(p);
+  if (spaced && (!ext || (!inCode && !/^(~\/|\/)/.test(p)))) return null;
   return { p, line: m[2] ? Number(m[2]) : null };
 }
 
-// What a token links to: {core, abs} when it is a file path that exists, else null (`exists` is asked; `want` on the unknown).
-function fileTarget(core, cwd, home, exists, want) {
-  if (!pathPart(core)) return null;
-  const r = resolveLink(core, cwd, home);
+// A candidate's check: {abs, state} (state: true, false, null in flight, or undefined not asked yet), or null when it is
+// not a file path. `ctx.probe` is the line's exists, within its MAX_CHECKS budget (null once it is spent).
+function checkPath(c, inCode, ctx) {
+  if (!pathPart(c, inCode)) return null;
+  const r = resolveLink(c, ctx.cwd, ctx.home);
   if (r.kind !== "file") return null;
-  const state = exists(r.abs);
-  if (state === undefined) { want(r.abs); return null; }
-  return state ? { core, abs: r.abs } : null;
+  return { abs: r.abs, state: ctx.probe(r.abs) };
 }
 
 // The Markdown links autolinkPaths made, back to the text they were made from (a quote is cut from the linked text).
@@ -68,48 +77,62 @@ export function unlinkPaths(text) {
 }
 
 // One token's link: {text, end} (end: where the replaced text stops in the line, past its words when a spaced path took
-// them), or null to keep the token as it is. An absolute or ~/ path takes the longest run of words after it that is an
-// existing file; a path whose longest run is not checked yet stays plain (want asks for the check).
-function linkToken(tok, at, line, { cwd, home, exists, want }) {
+// them), or null to keep the token as it is. The candidates are the token and, for an absolute or ~/ path, the runs of
+// words after it: the longest run that is an existing file is the link. A candidate not checked yet is asked for (want),
+// and a shorter one that exists is linked meanwhile: the next render has the longer answer.
+function linkToken(tok, at, line, ctx) {
   const end = at + tok.length;
+  if (tok.length > MAX_TOKEN) return null;
   if (tok[0] === "`") {
     if (/^`+/.exec(tok)[0].length !== 1) return null;
     const inner = tok.slice(1, -1);
-    return fileTarget(inner, cwd, home, exists, want) ? { text: `[\`${inner}\`](<${inner}>)`, end } : null;
+    const t = checkPath(inner, true, ctx);
+    if (t && t.state === undefined) ctx.want(t.abs);
+    return t?.state ? { text: `[\`${inner}\`](<${inner}>)`, end } : null;
   }
   const [, pre, core, post] = CORE.exec(tok);
   // **`path`** (a marker around inline code): the code span is the link
   const span = /^`([^`]+)`$/.exec(core);
-  if (span) return fileTarget(span[1], cwd, home, exists, want) ? { text: `${pre}[\`${span[1]}\`](<${span[1]}>)${post}`, end } : null;
+  if (span) {
+    const t = checkPath(span[1], true, ctx);
+    if (t && t.state === undefined) ctx.want(t.abs);
+    return t?.state ? { text: `${pre}[\`${span[1]}\`](<${span[1]}>)${post}`, end } : null;
+  }
   if (!core) return null;
   const start = at + pre.length;
   const ends = [end];
   if (/^(~\/|\/)/.test(core)) {
     for (let k = 0; k < MAX_WORDS; k++) {
       const m = /^ \S+/.exec(line.slice(ends[ends.length - 1]));
-      if (!m) break;
+      if (!m || ends[ends.length - 1] + m[0].length - start > MAX_TOKEN) break;
       ends.push(ends[ends.length - 1] + m[0].length);
     }
   }
   for (let i = ends.length - 1; i >= 0; i--) {
     const c = CORE.exec(line.slice(start, ends[i]))[2];
-    const p = pathPart(c);
-    if (!p) continue;
-    const r = resolveLink(c, cwd, home);
-    if (r.kind !== "file") continue;
-    const state = exists(r.abs);
-    if (state === undefined) { want(r.abs); return null; }
-    if (state) return { text: `${pre}[${c}](<${c}>)${line.slice(start + c.length, ends[i])}`, end: ends[i] };
+    const t = checkPath(c, false, ctx);
+    if (!t) continue;
+    if (t.state === undefined) ctx.want(t.abs);
+    if (t.state) return { text: `${pre}[${c}](<${c}>)${line.slice(start + c.length, ends[i])}`, end: ends[i] };
   }
   return null;
 }
 
 // A line with its file paths linked (linkToken for each token, left to right; a spaced path's words are not tokens again).
-function linkLine(line, opts) {
+function linkLine(line, { cwd, home, exists, want }) {
+  let budget = MAX_CHECKS;
+  const ctx = {
+    cwd, home, want,
+    probe: (abs) => {
+      if (budget <= 0) return null;
+      budget -= 1;
+      return exists(abs);
+    },
+  };
   let out = "", last = 0, skip = 0;
   for (const m of line.matchAll(TOKEN)) {
     if (m.index < skip) continue;
-    const hit = linkToken(m[0], m.index, line, opts);
+    const hit = linkToken(m[0], m.index, line, ctx);
     if (!hit) continue;
     out += line.slice(last, m.index) + hit.text;
     last = skip = hit.end;

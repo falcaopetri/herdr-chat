@@ -1784,8 +1784,9 @@ export default class HerdrChat extends View {
     cx.spawn(async (cx) => {
       let found = false;
       for (const abs of want) {
-        // The same check as openLink: a file over the read limit, or not readable as text, still exists.
-        const present = await readTextFile(abs).then((t) => t !== null, () => true);
+        // The same check as openLink: a file over the read limit, or not readable as text, still exists. A read that fails
+        // for another reason (a folder, say) is a file only when its name has an extension: a path with none may be a folder.
+        const present = await readTextFile(abs).then((t) => t !== null, () => /\.[^/.]+$/.test(abs));
         this.pathExists.set(abs, present);
         this.pathAt.set(abs, Date.now());
         found ||= present;

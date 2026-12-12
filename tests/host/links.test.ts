@@ -75,11 +75,11 @@ test("prose is not a path: a spaced path needs its file; words after it stay pla
   assert.equal(ALS(plain), plain);
   assert.equal(ALS("ver /w/proj/x y.md/ e /w/proj/x"), "ver /w/proj/x y.md/ e /w/proj/x");
 });
-test("a spaced path whose longest run is not checked yet stays plain, and the longest run is what is asked for", () => {
+test("a spaced path whose longest run is not checked yet stays plain; each run is asked for, longest first", () => {
   const wanted: string[] = [];
   const pending = autolinkPaths("/w/proj/q r.md s t.md", { cwd: "/w/proj", home: "/home/me", exists: () => undefined, want: (abs: string) => wanted.push(abs) });
   assert.equal(pending, "/w/proj/q r.md s t.md");
-  assert.deepEqual(wanted, ["/w/proj/q r.md s t.md"]);
+  assert.deepEqual(wanted, ["/w/proj/q r.md s t.md", "/w/proj/q r.md", "/w/proj/q"]); // every unknown run is asked, longest first // every unknown run is asked, longest first
 });
 test("a spaced path is not linked inside Markdown, code or fences", () => {
   assert.equal(ALS("[/w/proj/x y.md](</w/proj/x y.md>)"), "[/w/proj/x y.md](</w/proj/x y.md>)");
@@ -137,4 +137,51 @@ test("bold inline code is a link; a quote that ends before a fence's close ends 
 test("unlinkPaths gives back the text a quote was made from", () => {
   assert.equal(unlinkPaths("see [src/foo.ts:12](<src/foo.ts:12>) and [`src/foo.ts`](<src/foo.ts>) and [a](<b>)"), "see src/foo.ts:12 and `src/foo.ts` and [a](<b>)");
   assert.equal(unlinkPaths(AL("veja src/foo.ts:12 e `src/foo.ts`")), "veja src/foo.ts:12 e `src/foo.ts`");
+});
+
+// The chat's cache, as main.js keeps it: a candidate is asked (want), and the answer arrives on a later render.
+test("a short file links while a longer run is unknown; the longer one is asked and then known", () => {
+  const cache = new Map<string, boolean>();
+  const wanted: string[] = [];
+  const pass = (text: string) => autolinkPaths(text, { cwd: "/w/proj", home: "/home/me", exists: (abs: string) => cache.get(abs), want: (abs: string) => wanted.push(abs) });
+  assert.equal(pass("veja /w/a.md e README.md"), "veja /w/a.md e README.md");
+  for (const abs of wanted) cache.set(abs, abs === "/w/a.md");
+  assert.equal(pass("veja /w/a.md e README.md"), "veja [/w/a.md](</w/a.md>) e README.md");
+});
+const AX = (text: string, have: Set<string>, wanted: string[] = []) =>
+  autolinkPaths(text, { cwd: "/w/proj", home: "/home/me", exists: (abs: string) => have.has(abs), want: (abs: string) => wanted.push(abs) });
+test("a path with no extension links when the file exists (bin/install-check); a folder-like one that does not is plain", () => {
+  const have = new Set(["/w/proj/bin/install-check"]);
+  assert.equal(AX("veja bin/install-check e docs/agents", have), "veja [bin/install-check](<bin/install-check>) e docs/agents");
+  assert.equal(AX("use `bin/install-check`", have), "use [`bin/install-check`](<bin/install-check>)");
+});
+test("inside inline code a path may have spaces, relative or not; outside code a relative one may not", () => {
+  const have = new Set(["/w/proj/src/my file.ts"]);
+  assert.equal(AX("veja `src/my file.ts`", have), "veja [`src/my file.ts`](<src/my file.ts>)");
+  assert.equal(AX("veja `/w/proj/src/my file.ts:4`", have), "veja [`/w/proj/src/my file.ts:4`](</w/proj/src/my file.ts:4>)");
+  assert.equal(AX("src/my file.ts", have), "src/my file.ts");
+});
+test("numbers and dates with a slash are not checked; prose words with a slash are plain when no file", () => {
+  const wanted: string[] = [];
+  const text = "10/12 e 2026/12/11 e 1.5/2.0 e 3/4 sem nada";
+  assert.equal(AX(text, new Set(), wanted), text);
+  assert.deepEqual(wanted, []);
+});
+test("a line asks for at most 48 files, however many slashes it has", () => {
+  const wanted: string[] = [];
+  const line = Array.from({ length: 200 }, (_, i) => `a${i}/b${i}`).join(" ");
+  autolinkPaths(line, { cwd: "/w/proj", home: "/home/me", exists: () => undefined, want: (abs: string) => wanted.push(abs) });
+  assert.ok(wanted.length > 0 && wanted.length <= 48, `asked ${wanted.length}`);
+});
+test("perf: a long line of prose with many slashes and a huge token stay fast and asked for few files", () => {
+  const prose = "Veja a/b e c/d ou e/f/g, 10/12 e 2026/12/11 sem nada, /x/y z. ".repeat(200);
+  const huge = "/a".repeat(2000) + " " + "/w/x y ".repeat(300);
+  const wanted: string[] = [];
+  const t0 = performance.now();
+  const out = autolinkPaths(prose + "\n" + huge, { cwd: "/w/proj", home: "/home/me", exists: () => undefined, want: (abs: string) => wanted.push(abs) });
+  const ms = performance.now() - t0;
+  assert.ok(ms < 500, `took ${ms.toFixed(1)} ms`);
+  assert.ok(wanted.length <= 48 * 2, `asked ${wanted.length}`);
+  assert.equal(autolinkPaths(prose, { cwd: "/w/proj", home: "/home/me", exists: () => false, want: () => {} }), prose);
+  assert.ok(out.includes("/a/a/a"));
 });

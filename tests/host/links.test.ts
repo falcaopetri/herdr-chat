@@ -52,8 +52,40 @@ test("relative paths, ~/ and :line:col; the punctuation around them stays outsid
   assert.equal(AL("**src/foo.ts**"), "**[src/foo.ts](<src/foo.ts>)**");
   assert.equal(AL("~/n.md"), "[~/n.md](<~/n.md>)");
 });
-test("a bare path with a space is left plain: its end is not clear in a sentence", () => {
-  assert.equal(AL("/w/proj/a b.md"), "/w/proj/a b.md");
+test("an absolute path with a space is a link when the file exists; a relative one with a space is not", () => {
+  assert.equal(AL("/w/proj/a b.md"), "[/w/proj/a b.md](</w/proj/a b.md>)");
+  assert.equal(AL("veja /w/proj/a b.md:7, ok"), "veja [/w/proj/a b.md:7](</w/proj/a b.md:7>), ok");
+  assert.equal(AL("veja `/w/proj/a b.md`"), "veja [`/w/proj/a b.md`](</w/proj/a b.md>)");
+  assert.equal(AL("(/w/proj/a b.md)."), "([/w/proj/a b.md](</w/proj/a b.md>)).");
+  assert.equal(AL("src/a b.md"), "src/a b.md");
+});
+const SP = new Set(["/w/proj/x y.md", "/w/proj/x y.md z.md", "/home/me/Not Synced/herdr-dotfiles/x.md", "/w/proj/src/my file.ts"]);
+const ALS = (text: string, wanted: string[] = []) =>
+  autolinkPaths(text, { cwd: "/w/proj", home: "/home/me", exists: (abs: string) => SP.has(abs), want: (abs: string) => wanted.push(abs) });
+test("a spaced path takes the longest run of words that is an existing file", () => {
+  assert.equal(ALS("/w/proj/x y.md z.md e fim"), "[/w/proj/x y.md z.md](</w/proj/x y.md z.md>) e fim");
+  assert.equal(ALS("/w/proj/x y.md e fim"), "[/w/proj/x y.md](</w/proj/x y.md>) e fim");
+});
+test("a ~/ path with spaces and :line, in a sentence", () => {
+  assert.equal(ALS("~/Not Synced/herdr-dotfiles/x.md:12 ok"), "[~/Not Synced/herdr-dotfiles/x.md:12](<~/Not Synced/herdr-dotfiles/x.md:12>) ok");
+  assert.equal(resolveLink("~/Not Synced/herdr-dotfiles/x.md:12", "/w/proj", "/home/me").line, 12);
+});
+test("prose is not a path: a spaced path needs its file; words after it stay plain", () => {
+  const plain = "Veja /w/proj/nota de estudo.md agora, e /w/proj/sem arquivo.md depois";
+  assert.equal(ALS(plain), plain);
+  assert.equal(ALS("ver /w/proj/x y.md/ e /w/proj/x"), "ver /w/proj/x y.md/ e /w/proj/x");
+});
+test("a spaced path whose longest run is not checked yet stays plain, and the longest run is what is asked for", () => {
+  const wanted: string[] = [];
+  const pending = autolinkPaths("/w/proj/q r.md s t.md", { cwd: "/w/proj", home: "/home/me", exists: () => undefined, want: (abs: string) => wanted.push(abs) });
+  assert.equal(pending, "/w/proj/q r.md s t.md");
+  assert.deepEqual(wanted, ["/w/proj/q r.md s t.md"]);
+});
+test("a spaced path is not linked inside Markdown, code or fences", () => {
+  assert.equal(ALS("[/w/proj/x y.md](</w/proj/x y.md>)"), "[/w/proj/x y.md](</w/proj/x y.md>)");
+  assert.equal(ALS("```\n/w/proj/x y.md\n```"), "```\n/w/proj/x y.md\n```");
+  assert.equal(ALS("    /w/proj/x y.md"), "    /w/proj/x y.md");
+  assert.equal(ALS("``/w/proj/x y.md``"), "``/w/proj/x y.md``");
 });
 test("inline code: `path:12` is the same link, its code kept", () => {
   assert.equal(AL("veja `src/foo.ts:12`"), "veja [`src/foo.ts:12`](<src/foo.ts:12>)");

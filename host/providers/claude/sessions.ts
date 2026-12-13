@@ -37,7 +37,7 @@ export function sessionIdOf(path: string): string {
 
 const MAX_READ = 32 * 1024 * 1024;
 
-/** The records of a transcript (at most 32 MiB of it); unparsable lines are skipped. */
+/** The records of a transcript (at most its last 32 MiB: the newest turns are the ones a resume needs); unparsable lines, such as the one the window cuts, are skipped. */
 export function readTranscript(path: string): Rec[] {
   let size: number;
   try {
@@ -49,7 +49,7 @@ export function readTranscript(path: string): Rec[] {
   const buf = Buffer.alloc(n);
   const fd = openSync(path, "r");
   try {
-    readSync(fd, buf, 0, n, 0);
+    readSync(fd, buf, 0, n, size - n);
   } finally {
     closeSync(fd);
   }

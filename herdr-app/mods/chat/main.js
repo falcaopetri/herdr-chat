@@ -2039,7 +2039,12 @@ export default class HerdrChat extends View {
       const dy = Number(c.slice(10));
       if (Number.isFinite(dy)) this.timeline.scrollBy(dy); else this.log(`scroll:by: not a number: ${c.slice(10)}`);
     }
-    else if (c.startsWith("card:")) { const k = cardList(this.store.items).find((x) => x.id === c.slice(5)); if (k) { this.lastSelection = { text: quoteOf(k) }; this.quoteAdd(cx); } else this.log(`card: no card ${c.slice(5)}`); }
+    else if (c.startsWith("card:")) { // card:<id> (a card of this chat) or card:<id>:<title> (the side panel's)
+      const [id, ...rest] = c.slice(5).split(":");
+      const k = cardList(this.store.items).find((x) => x.id === id);
+      const text = k ? quoteOf(k) : rest.length ? `[card ${id}] ${rest.join(":")}` : null;
+      if (text) { this.lastSelection = { text }; this.quoteAdd(cx); } else this.log(`card: no card ${id}`);
+    }
     else if (c === "scroll:up") this.timeline.scrollBy(600);
     else if (c === "scroll:down") this.timeline.scrollBy(-600);
     else if (c.startsWith("key:")) this.action(`herdrchat_${c.slice(4)}`, cx);

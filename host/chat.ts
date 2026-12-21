@@ -3,6 +3,7 @@
 // only through host/providers/types.ts.
 import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { markAnswered, quotedCards } from "./cards-answer.ts";
 import { commandLines, execFileResolved, unwrapEnv } from "./process.ts";
 import { programName } from "./providers/tui.ts";
 import { randomUUID } from "node:crypto";
@@ -1749,6 +1750,7 @@ export class Chat {
         const from = typeof a.from === "string" ? a.from : undefined;
         const own = a.source !== "external" && !from; // the person's draft, not another sender's message
         const text = String(a.text ?? "");
+        if (own) markAnswered(process.env.HC_CARDS_FILE, quotedCards(text)); // a reply to a card answers it
         // A draft the client won't hear was rejected (the failed `send` gives it back otherwise) goes back to the composer.
         const onRejected = own ? (unheard: boolean) => { if (unheard) this.returnToComposer([text]); } : undefined;
         return this.send({ text: a.text, images: a.images, mode: a.mode, source: own ? "composer" : "external", from }, { onRejected });

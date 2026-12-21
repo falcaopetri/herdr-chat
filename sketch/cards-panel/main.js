@@ -3,7 +3,7 @@
 // Modeled on Shepherdr's Tasks panel. Static: it reads the file once and on a 2 s timer.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, readTextFile, theme } from "herdr";
+import { props, readTextFile, run, theme } from "herdr";
 
 const KINDS = ["decision", "fact", "result", "routine"];
 const STATES = ["open", "answered", "info", "done"];
@@ -36,7 +36,8 @@ export default class Cards extends View {
         .child(div().flex_none().w(8).h(8).rounded(4).bg(color(c.kind)))
         .child(div().flex_1().min_w(0).truncate().text_size(13).child(c.title))
         .child(div().flex_none().text_size(11).text_color(t.dim).child(`${c.source ?? ""} ${c.id}`))
-        .child(div().flex_none().text_size(11.5).text_color(t.muted).child("Reply")))))
+        .child(h_flex().id(`reply-${c.id}`).flex_none().h(24).px(8).items_center().rounded(6).cursor_pointer().text_size(11.5).text_color(t.muted)
+          .hover((s) => s.bg(t.hover)).on_click(() => run(`chat.card:${c.id}:${c.title}`)).child("Reply")))))
       .child(shown.length ? div() : div().text_size(12).text_color(t.dim).child("No cards."));
   }
 }

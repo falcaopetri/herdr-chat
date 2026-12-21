@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // herdr-chat-host: serve | run | tui-session | inspect | send | op | build
+import { cardsOn, cardsFileFor } from "./cards.ts";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -101,6 +102,8 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
   const space = flag("space") ?? previous?.space;
   const slot = flag("slot") ?? previous?.slot;
   const token = randomBytes(32).toString("hex");
+  // Conversation as cards: this chat gets the post_card tool, the rule and a cards file (host/cards.ts).
+  if (cardsOn(process.env, provider, role)) process.env.HC_CARDS_FILE ??= cardsFileFor(stateDir, chatId);
   const adapter = createAdapter(provider, { cwd, args: a.after, log, ...(agentCommand ? { command: agentCommand } : {}) });
   log(`serve chat=${chatId} cwd=${cwd} session=${session ?? "-"} provider=${provider} cmd=${agentCommand ?? "(default)"} pid=${process.pid}`);
 

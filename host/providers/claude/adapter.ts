@@ -8,6 +8,7 @@ import type { ClaudeRecord } from "./process.ts";
 import { ClaudeMapper } from "./mapper.ts";
 import { mcpFailureNotice } from "../mcp.ts";
 import { agentEnv } from "../env.ts";
+import { cardsArgs } from "../../cards.ts";
 import type { Priority } from "./mapper.ts";
 import { historyEvents, hasMessages, forkPoints } from "./history.ts";
 import { sessionPath, sessionIdOf, sessionFiles, describeSession, liveHolder, readUserSettings, codeModeSession } from "./sessions.ts";
@@ -161,11 +162,11 @@ export class ClaudeAdapter implements ProviderAdapter {
       ...(this.modelValue ? ["--model", this.modelValue] : []),
       ...(this.effort ? ["--effort", this.effort] : []),
       ...(fork ? ["--resume", fork.from, "--fork-session", "--session-id", id, "--resume-session-at", fork.at] : resume ? ["--resume", id] : ["--session-id", id]),
-      ...cardsMcpArgs(),
+      ...cardsArgs(process.env),
       ...this.opts.args,
     ];
     host.log(`spawn ${this.opts.command} ${args.join(" ")}`);
-    const env = agentEnv({ CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1" });
+    const env = agentEnv({ CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: "1", ...(process.env.HC_CARDS_FILE ? { HC_CARDS_FILE: process.env.HC_CARDS_FILE } : {}) }); // HC_CARDS_FILE: the Stop hook's sign of a cards chat
     delete env.NODE_OPTIONS; // the inspector or ESM loaders break the CLI (as the SDK does)
     const p = new ClaudeProcess({ command: this.opts.command, args, cwd: this.opts.cwd, env });
     this.proc = p;
@@ -761,10 +762,3 @@ function describeRule(s: Rec): string {
   return String(s.type);
 }
 
-/** Conversation as cards (prototype): `--mcp-config` for the post_card tool, only when HERDR_CHAT_CARDS_MCP names the server script. */
-function cardsMcpArgs(): string[] {
-  const script = process.env.HERDR_CHAT_CARDS_MCP;
-  if (!script) return [];
-  const cfg = { mcpServers: { cards: { command: process.execPath, args: [script], env: { HC_CARDS_FILE: process.env.HC_CARDS_FILE ?? "" } } } };
-  return ["--mcp-config", JSON.stringify(cfg), "--allowedTools", "mcp__cards__post_card"];
-}

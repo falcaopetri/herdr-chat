@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { CARDS_RULE, CARDS_SERVER, cardsArgs, cardsFileFor, cardsOn } from "../../host/cards.ts";
+
+test("cardsOn: Claude only; the config switch needs an Assistant; the env var overrides", () => {
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "claude", "assistant"), true);
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "claude", undefined), false); // a worker's chat
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "devin", "assistant"), false);
+  assert.equal(cardsOn({}, "claude", "assistant"), false); // default off
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS_MCP: "/x/s.mjs" }, "claude", undefined), true);
+});
+test("cardsArgs: nothing without a cards file; else the server from the install, the tool allowed, the rule text", () => {
+  assert.deepEqual(cardsArgs({}), []);
+  const dir = mkdtempSync(join(tmpdir(), "cards-state-"));
+  const file = cardsFileFor(dir, "c-1");
+  assert.equal(file, join(dir, "cards", "c-1.jsonl"));
+  const a = cardsArgs({ HC_CARDS_FILE: file });
+  const cfg = JSON.parse(a[a.indexOf("--mcp-config") + 1]!);
+  assert.deepEqual(cfg.mcpServers.cards.args, [CARDS_SERVER]);
+  assert.equal(cfg.mcpServers.cards.env.HC_CARDS_FILE, file);
+  assert.equal(a[a.indexOf("--allowedTools") + 1], "mcp__cards__post_card");
+  assert.match(a[a.indexOf("--append-system-prompt") + 1]!, /post_card/);
+  assert.ok(CARDS_RULE.endsWith("bin/hc-cards-rule.md"));
+  const o = cardsArgs({ HC_CARDS_FILE: file, HERDR_CHAT_CARDS_MCP: "/over/ride.mjs" });
+  assert.deepEqual(JSON.parse(o[o.indexOf("--mcp-config") + 1]!).mcpServers.cards.args, ["/over/ride.mjs"]);
+});
+test("the Stop hook is a no-op outside a cards chat and blocks a plain-text question inside one", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cards-hook-"));
+  const tr = join(dir, "t.jsonl");
+  writeFileSync(tr, [{ type: "user", message: { role: "user", content: "oi" } }, { type: "assistant", message: { content: [{ type: "text", text: "Posso fazer o merge agora?" }] } }].map((x) => JSON.stringify(x)).join("\n") + "\n");
+  const run = (env: Record<string, string>) => spawnSync("node", ["bin/hc-stop-cards.mjs"], { input: JSON.stringify({ transcript_path: tr }), env: { PATH: process.env.PATH!, ...env }, encoding: "utf8" });
+  assert.equal(run({}).stdout, "");
+  assert.equal(JSON.parse(run({ HC_CARDS_FILE: join(dir, "c.jsonl") }).stdout).decision, "block");
+});
+
+test("devin: cardsOn accepts devin, ACP server and agent-config come from the install", async () => {
+  const { cardsAcpServers, cardsDevinArgs } = await import("../../host/cards.ts");
+  const { mkdtempSync, readFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "devin", "assistant"), true);
+  assert.deepEqual(cardsAcpServers({}), []);
+  assert.deepEqual(cardsDevinArgs({}), []);
+  const file = join(mkdtempSync(join(tmpdir(), "hc-")), "c1.jsonl");
+  const [srv] = cardsAcpServers({ HC_CARDS_FILE: file }) as any[];
+  assert.equal(srv.name, "cards");
+  assert.deepEqual(srv.env, [{ name: "HC_CARDS_FILE", value: file }]);
+  assert.match(srv.args[0], /bin\/hc-cards-mcp\.mjs$/);
+  const [flag, cfg] = cardsDevinArgs({ HC_CARDS_FILE: file });
+  assert.equal(flag, "--agent-config");
+  assert.match(JSON.parse(readFileSync(cfg!, "utf8")).system_instructions[0], /post_card/);
+});

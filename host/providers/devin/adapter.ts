@@ -13,6 +13,7 @@ import type { RequestId } from "./rpc.ts";
 import { DevinMapper, modelInfoOf } from "./map.ts";
 import { DEVIN_TOOLS } from "./tools.ts";
 import { agentEnv } from "../env.ts";
+import { cardsAcpServers, cardsDevinArgs } from "../../cards.ts";
 import { AgentError } from "../types.ts";
 import type {
   ProviderAdapter, AdapterHost, AdapterOptions, Capabilities, StartInfo, NormalizedEvent, AskAnswer, ImageBlock, Ask,
@@ -102,9 +103,9 @@ export class DevinAdapter implements ProviderAdapter {
     this.host = host;
     this.resetRun();
     this.asks.clear();
-    const args = [...this.opts.args, "acp"];
+    const args = [...cardsDevinArgs(process.env), ...this.opts.args, "acp"];
     host.log(`spawn ${this.opts.command} ${args.join(" ")}`);
-    const proc = new AcpProcess({ command: this.opts.command, args, cwd: this.opts.cwd, env: agentEnv() });
+    const proc = new AcpProcess({ command: this.opts.command, args, cwd: this.opts.cwd, env: agentEnv(process.env.HC_CARDS_FILE ? { HC_CARDS_FILE: process.env.HC_CARDS_FILE } : {}) });
     this.proc = proc;
     proc.onNotification = (m, p) => this.proc === proc && this.onNotification(m, p);
     proc.onServerRequest = (id, m, p) => this.proc === proc && this.onServerRequest(id, m, p);
@@ -142,7 +143,7 @@ export class DevinAdapter implements ProviderAdapter {
       this.replayEvents = [];
       this.session = session;
       try {
-        const r = await proc.request("session/load", { sessionId: session, cwd: this.opts.cwd, mcpServers: [] }, 120_000);
+        const r = await proc.request("session/load", { sessionId: session, cwd: this.opts.cwd, mcpServers: cardsAcpServers(process.env) }, 120_000);
         this.replayEvents.push(...this.replay.settle(undefined));
         this.replay = null;
         this.applySession(session, r, true);
@@ -157,7 +158,7 @@ export class DevinAdapter implements ProviderAdapter {
         this.emit({ type: "notice", level: "warning", source: "host", text: `Could not resume the Devin session (${errText(e)}); started a new one.` });
       }
     }
-    const r = await proc.request("session/new", { cwd: this.opts.cwd, mcpServers: [] }, 60_000);
+    const r = await proc.request("session/new", { cwd: this.opts.cwd, mcpServers: cardsAcpServers(process.env) }, 60_000);
     this.applySession(str(r?.sessionId) ?? "", r, false);
     return false;
   }

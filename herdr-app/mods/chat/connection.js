@@ -35,7 +35,7 @@ export async function readConfig() {
       tui: list(a.tui),
     };
   };
-  return { host: cfg.host ?? null, node: cfg.node ?? null, hc: cfg.hc ?? null, version: cfg.version ?? null, build: cfg.build ?? null, installedAt: cfg.installedAt ?? null, agent };
+  return { host: cfg.host ?? null, node: cfg.node ?? null, hc: cfg.hc ?? null, version: cfg.version ?? null, build: cfg.build ?? null, installedAt: cfg.installedAt ?? null, cards: cfg.cards === true, agent };
 }
 
 export async function readRegistry(chat) {
@@ -286,6 +286,7 @@ export class Connection {
     }
     const env = { ...agent.env, ...(this.o.hostEnv ?? {}) };
     if (cfg.node) env.HERDR_CHAT_NODE = cfg.node;
+    if (cfg.cards) env.HERDR_CHAT_CARDS = "1"; // config.json `cards: true`: an Assistant's Claude chat gets the cards tool and rule (host/cards.ts)
     const session = this.o.session ?? entry?.sessionFile ?? null;
     // What the chat is for: its props, else the registry's. On the terminal as a label for other mods to read.
     const goal = this.o.goal ?? entry?.goal ?? null;

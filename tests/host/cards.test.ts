@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CARDS_RULE, CARDS_SERVER, cardsArgs, cardsFileFor, cardsOn } from "../../host/cards.ts";
 
-test("cardsOn: Claude only; the config switch needs an Assistant; the env var overrides", () => {
+test("cardsOn: Claude and Devin only; the config switch needs an Assistant; the env var overrides", () => {
   assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "claude", "assistant"), true);
   assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "claude", undefined), false); // a worker's chat
-  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "devin", "assistant"), false);
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "codex", "assistant"), false);
   assert.equal(cardsOn({}, "claude", "assistant"), false); // default off
   assert.equal(cardsOn({ HERDR_CHAT_CARDS_MCP: "/x/s.mjs" }, "claude", undefined), true);
 });

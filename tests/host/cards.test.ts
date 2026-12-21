@@ -6,12 +6,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CARDS_RULE, CARDS_SERVER, cardsArgs, cardsFileFor, cardsOn } from "../../host/cards.ts";
 
-test("cardsOn: Claude and Devin only; the config switch needs an Assistant; the env var overrides", () => {
+test("cardsOn: Claude and Devin only; the config switch covers every chat but a task worker's; the env var overrides", () => {
   assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "claude", "assistant"), true);
-  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "claude", undefined), false); // a worker's chat
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "claude", undefined), true); // a plain chat (no role) gets cards too
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1", HERDR_CHAT_TASK: "1" }, "claude", undefined), false); // a task worker's chat
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1", HERDR_CHAT_TASK: "1" }, "claude", "assistant"), false);
   assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "codex", "assistant"), false);
   assert.equal(cardsOn({}, "claude", "assistant"), false); // default off
+  assert.equal(cardsOn({}, "claude", undefined), false);
   assert.equal(cardsOn({ HERDR_CHAT_CARDS_MCP: "/x/s.mjs" }, "claude", undefined), true);
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS_MCP: "/x/s.mjs", HERDR_CHAT_TASK: "1" }, "claude", undefined), true); // the override wins
 });
 test("cardsArgs: nothing without a cards file; else the server from the install, the tool allowed, the rule text", () => {
   assert.deepEqual(cardsArgs({}), []);
@@ -43,6 +47,7 @@ test("devin: cardsOn accepts devin, ACP server and agent-config come from the in
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1" }, "devin", "assistant"), true);
+  assert.equal(cardsOn({ HERDR_CHAT_CARDS: "1", HERDR_CHAT_TASK: "1" }, "devin", undefined), false);
   assert.deepEqual(cardsAcpServers({}), []);
   assert.deepEqual(cardsDevinArgs({}), []);
   const file = join(mkdtempSync(join(tmpdir(), "hc-")), "c1.jsonl");

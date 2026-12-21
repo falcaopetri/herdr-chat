@@ -1,6 +1,6 @@
 // Conversation as cards, switched on per chat: the host adds the post_card MCP server, the rule text and the cards file.
 // On when HERDR_CHAT_CARDS_MCP names a server script (override, any Claude chat) or HERDR_CHAT_CARDS=1 (the chat mod's
-// config.json `cards: true`) and the chat is an Assistant's (it has a role). Paths come from this install, never absolute in a config.
+// config.json `cards: true`) and the chat is not a task worker's (HERDR_CHAT_TASK=1). Paths come from this install, never absolute in a config.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,9 +11,15 @@ export const CARDS_RULE = join(here, "..", "bin", "hc-cards-rule.md");
 
 type Env = Record<string, string | undefined>;
 
-export function cardsOn(env: Env, provider: string, role?: string): boolean {
+/**
+ * Cards for a Claude or Devin chat: the override (HERDR_CHAT_CARDS_MCP), or the config switch (HERDR_CHAT_CARDS=1) on any
+ * chat that is not a task worker's (HERDR_CHAT_TASK=1: a Shepherdr task agent, which no herdr-chat host runs today).
+ * `role` (an Assistant's) no longer decides: every chat gets cards when the switch is on.
+ */
+export function cardsOn(env: Env, provider: string, _role?: string): boolean {
   if (provider !== "claude" && provider !== "devin") return false;
-  return Boolean(env.HERDR_CHAT_CARDS_MCP) || (env.HERDR_CHAT_CARDS === "1" && Boolean(role));
+  if (env.HERDR_CHAT_CARDS_MCP) return true;
+  return env.HERDR_CHAT_CARDS === "1" && env.HERDR_CHAT_TASK !== "1";
 }
 
 /** The cards file of a chat: <state dir>/cards/<chat>.jsonl (the dir is made). */

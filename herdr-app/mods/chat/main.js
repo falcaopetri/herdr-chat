@@ -44,6 +44,7 @@ import { buildRows, cardLive, defaultOpen, groupCards, visible } from "./rows.js
 import { space } from "./space.js";
 import { branchChip, emptyState, footerControls, planStrip, queueChips, queueLabels, widgetTray } from "./chrome.js";
 import { openFile } from "./files.js";
+import { cardList, quoteOf } from "./hcards.js";
 import { addQuote, formatQuotes, oneLine, pickQuote } from "./quote.js";
 import { autolinkPaths, hasExt, linkSelect, resolveLink, unlinkPaths } from "./links.js";
 import { Composer } from "./composer.js";
@@ -2038,6 +2039,7 @@ export default class HerdrChat extends View {
       const dy = Number(c.slice(10));
       if (Number.isFinite(dy)) this.timeline.scrollBy(dy); else this.log(`scroll:by: not a number: ${c.slice(10)}`);
     }
+    else if (c.startsWith("card:")) { const k = cardList(this.store.items).find((x) => x.id === c.slice(5)); if (k) { this.lastSelection = { text: quoteOf(k) }; this.quoteAdd(cx); } else this.log(`card: no card ${c.slice(5)}`); }
     else if (c === "scroll:up") this.timeline.scrollBy(600);
     else if (c === "scroll:down") this.timeline.scrollBy(-600);
     else if (c.startsWith("key:")) this.action(`herdrchat_${c.slice(4)}`, cx);
@@ -2464,6 +2466,7 @@ export default class HerdrChat extends View {
       enlarge: (p, size, cx) => this.enlarge(p, size, cx), svgSize: (p) => this.svgSize(p), traceThumb: (p, w, h) => this.thumbsSeen?.add(p, w, h),
       openLink: (u, cx) => this.openLink(u, cx), linkPaths: (t) => this.autolink(t),
       quoteSel: (id, sel, src, cx) => this.quoteSel(id, sel, src, cx),
+      quoteCard: (text, cx) => { this.lastSelection = { text }; this.quoteAdd(cx); },
       openFile: (p, line, cx) => this.openFile(p, line, cx), editResend: (it, cx) => this.editResend(it, cx),
       setHover: (id, on, cx) => this.setHover(id, on, cx), svgHover: this.svgHover ?? null,
       setSvgHover: (key, on, cx) => this.setSvgHover(key, on, cx), groupOpen: (id) => this.groups.get(id),

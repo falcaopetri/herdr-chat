@@ -15,6 +15,8 @@ import { absTime, alpha, baseName, count, duration, fileChip, icon, money, plura
 import { blocks, copyButton, diffView, markdown, outputBox, prose, textDiff } from "./rich.js";
 import { cardLive, defaultOpen, groupCards, groupSummary } from "./rows.js";
 import { SPACE } from "./space.js";
+import { cardOfTool, isCardTool, missingCard } from "./hcards.js";
+import { hcard } from "./hcard-view.js";
 
 const MAX_LINES = 400;
 
@@ -47,7 +49,7 @@ export function item(it, c, footer, slot = true) {
     case "user": return user(it, c);
     case "assistant": return assistant(it, c, footer, slot);
     case "thinking": return thinking(it, c);
-    case "tool": return tool(it, c);
+    case "tool": return isCardTool(it) && cardOfTool(it) ? hcard(`tc-${it.id}`, cardOfTool(it), c) : tool(it, c);
     case "notice": return notice(it, c);
     case "custom": return custom(it, c);
     case "plan": return plan(it, c);
@@ -201,6 +203,7 @@ function assistant(it, c, footer, slot) {
   return hoverable(v_flex().relative().gap(SPACE.slotGap), it, c)
     .when(Boolean(it.autonomous), (e) => e.child(h_flex().gap(5).items_center().text_size(11).text_color(t.dim).child(icon("rotate", 11)).child("on its own")))
     .when(Boolean(it.text), (e) => e.child(div().text_size(14).line_height(`${SPACE.lineH}px`).child(blocks(it, c))))
+    .when(Boolean(it.text) && !it.streaming && Boolean(missingCard(it.text)), (e) => e.child(h_flex().gap(5).items_center().text_size(11.5).text_color(t.blocked).child(icon("alert", 11)).child(`No card: ${missingCard(it.text)}`)))
     .when(it.stopReason === "aborted", (e) => e.child(div().text_size(11.5).text_color(t.dim).child("Stopped")))
     .when(it.stopReason === "length", (e) => e.child(div().text_size(11.5).text_color(t.blocked).child("Stopped at the length limit")))
     .when(it.stopReason !== "aborted" && (Boolean(it.error) || it.stopReason === "error"), (e) => e.child(h_flex().gap(6).items_center().text_size(12).text_color(t.ansi1)

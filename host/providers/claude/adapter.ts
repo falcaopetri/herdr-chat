@@ -161,6 +161,7 @@ export class ClaudeAdapter implements ProviderAdapter {
       ...(this.modelValue ? ["--model", this.modelValue] : []),
       ...(this.effort ? ["--effort", this.effort] : []),
       ...(fork ? ["--resume", fork.from, "--fork-session", "--session-id", id, "--resume-session-at", fork.at] : resume ? ["--resume", id] : ["--session-id", id]),
+      ...cardsMcpArgs(),
       ...this.opts.args,
     ];
     host.log(`spawn ${this.opts.command} ${args.join(" ")}`);
@@ -758,4 +759,12 @@ function describeRule(s: Rec): string {
   if (s.type === "addDirectories" && Array.isArray(s.directories)) return `access to ${s.directories.join(", ")}`;
   if (Array.isArray(s.rules)) return s.rules.map((r: Rec) => (r.ruleContent ? `${r.toolName}(${r.ruleContent})` : String(r.toolName))).join(", ");
   return String(s.type);
+}
+
+/** Conversation as cards (prototype): `--mcp-config` for the post_card tool, only when HERDR_CHAT_CARDS_MCP names the server script. */
+function cardsMcpArgs(): string[] {
+  const script = process.env.HERDR_CHAT_CARDS_MCP;
+  if (!script) return [];
+  const cfg = { mcpServers: { cards: { command: process.execPath, args: [script], env: { HC_CARDS_FILE: process.env.HC_CARDS_FILE ?? "" } } } };
+  return ["--mcp-config", JSON.stringify(cfg), "--allowedTools", "mcp__cards__post_card"];
 }

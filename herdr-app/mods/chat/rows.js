@@ -18,6 +18,8 @@ export function visible(it) {
   return true;
 }
 
+import { isCardTool } from "./hcards.js";
+
 const WORK = new Set(["tool", "thinking"]);
 
 // Items a subagent's run produced (`parent`, protocol v3), by parent id, in
@@ -106,7 +108,7 @@ export function buildRows(items, state) {
     }
     if (it.kind === "assistant") (run ??= { assistants: [] }).assistants.push(it);
     if (!visible(it)) continue;
-    if (WORK.has(it.kind)) {
+    if (WORK.has(it.kind) && !isCardTool(it)) {
       (group ??= []).push(it);
       continue;
     }

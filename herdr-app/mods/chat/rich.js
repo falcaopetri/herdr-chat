@@ -9,6 +9,8 @@ import { appHome } from "herdr";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { alpha, codeLine, homeRel, icon, plural, spinner } from "./util.js";
 import { SPACE } from "./space.js";
+import { splitCards } from "./hcards.js";
+import { hcard } from "./hcard-view.js";
 
 export const CODE_CAP = 30; // lines shown before "Show all N lines"
 const RENDER_MAX = 600; // lines ever built for one block (the rest: copy it)
@@ -92,6 +94,7 @@ export function blocks(it, c) {
     let el;
     if (b.type === "code") el = (!b.open && c.codeView?.(key)) || codeCard(key, b.lang, b.code ?? "", b.lines, b.open, c);
     else if (b.type === "mermaid") el = mermaid(key, b, c);
+    else if (b.text?.includes("<hc card=")) el = v_flex().min_w(0).gap(8).children(splitCards(b.text).map((p, j) => p.type === "card" ? hcard(`${it.id}:${i}:${j}`, p, c) : markdown(`md-${it.id}-${i}-${j}`, p.text, ca)));
     else el = c.codeView?.(key) || markdown(`md-${it.id}-${i}`, b.text, ca);
     return div().pt(gap).child(el);
   }));

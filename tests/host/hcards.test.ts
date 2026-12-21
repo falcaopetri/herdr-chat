@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cardList, missingCard, splitCards } from "../../herdr-app/mods/chat/hcards.js";
+
+const A = `x\n<hc card="C1" kind="routine" title="t" from="t7">b</hc>\n<hc card="C4" kind="decision" title="Merge?">sim</hc>`;
+test("splitCards finds cards in order", () => {
+  const p = splitCards(A);
+  assert.deepEqual(p.map((x: any) => x.type), ["text", "card", "card"]);
+  assert.equal(p[2]?.kind, "decision");
+});
+test("cardList: a decision is open until a user message quotes it", () => {
+  const items = [{ id: "a1", kind: "assistant", text: A }];
+  assert.equal(cardList(items).find((c: any) => c.id === "C4")?.state, "open");
+  assert.equal(cardList(items).find((c: any) => c.id === "C1")?.state, "info");
+  const after = [...items, { id: "u1", kind: "user", text: "> [card C4] Merge?\n\nsim" }];
+  assert.equal(cardList(after).find((c: any) => c.id === "C4")?.state, "answered");
+});
+test("missingCard flags a plain-text question, not a card or a statement", () => {
+  assert.ok(missingCard("Terminei. Posso fazer o merge agora?"));
+  assert.equal(missingCard(A + "\nQuer o C4?"), null);
+  assert.equal(missingCard("Feito o merge."), null);
+});
+
+import { cardOfTool, isCardTool } from "../../herdr-app/mods/chat/hcards.js";
+test("a post_card tool call is a card and counts in cardList", () => {
+  const tool = { id: "tool-abcd", kind: "tool", name: "mcp__cards__post_card", args: JSON.stringify({ kind: "decision", title: "Merge?", source: "t5" }), output: "card C7 posted" };
+  assert.ok(isCardTool(tool));
+  assert.equal(cardOfTool(tool)?.id, "C7");
+  const l = cardList([tool]);
+  assert.deepEqual([l[0]?.kind, l[0]?.state, l[0]?.from], ["decision", "open", "t5"]);
+  assert.equal(isCardTool({ kind: "tool", name: "Bash" }), false);
+});

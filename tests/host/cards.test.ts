@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CARDS_RULE, CARDS_SERVER, cardsArgs, cardsFileFor, cardsOn } from "../../host/cards.ts";
@@ -58,4 +58,18 @@ test("devin: cardsOn accepts devin, ACP server and agent-config come from the in
   const [flag, cfg] = cardsDevinArgs({ HC_CARDS_FILE: file });
   assert.equal(flag, "--agent-config");
   assert.match(JSON.parse(readFileSync(cfg!, "utf8")).system_instructions[0], /post_card/);
+});
+
+test("post_card server: no cards file is a clear error (Devin runs it globally); a set file gets the card", async () => {
+  const { CARDS_SERVER: server } = await import("../../host/cards.ts");
+  const call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "post_card", arguments: { kind: "fact", title: "t" } } };
+  const run = (env: Record<string, string>) => spawnSync(process.execPath, [server], { input: JSON.stringify(call) + "\n", env: { PATH: process.env.PATH!, ...env }, encoding: "utf8" });
+  const off = JSON.parse(run({}).stdout);
+  assert.equal(off.result.isError, true);
+  assert.match(off.result.content[0].text, /HC_CARDS_FILE is not set/);
+  const file = join(mkdtempSync(join(tmpdir(), "cards-mcp-")), "c.jsonl");
+  const on = JSON.parse(run({ HC_CARDS_FILE: file }).stdout);
+  assert.equal(on.result.isError, undefined);
+  assert.match(on.result.content[0].text, /^card C1 posted$/);
+  assert.equal(JSON.parse(readFileSync(file, "utf8").trim()).title, "t");
 });

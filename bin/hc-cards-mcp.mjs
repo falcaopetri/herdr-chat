@@ -24,10 +24,12 @@ const nextId = () => `C${(FILE && existsSync(FILE) ? readFileSync(FILE, "utf8").
 const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...o }) + "\n");
 
 export function postCard(a) {
+  // No cards file: this server runs outside a cards chat (Devin registers it globally), so say so instead of a silent no-op.
+  if (!FILE) return { error: "post_card works only in a herdr-chat cards chat (HC_CARDS_FILE is not set); this card was not posted" };
   if (!KINDS.includes(a?.kind)) return { error: `kind must be one of ${KINDS.join(", ")}` };
   if (!a.title || typeof a.title !== "string") return { error: "title is required" };
   const card = { id: nextId(), kind: a.kind, title: a.title, body: a.body ?? "", source: a.source ?? null, state: a.state ?? (a.kind === "decision" ? "open" : "info"), at: Date.now() };
-  if (FILE) appendFileSync(FILE, JSON.stringify(card) + "\n");
+  appendFileSync(FILE, JSON.stringify(card) + "\n");
   return { card };
 }
 

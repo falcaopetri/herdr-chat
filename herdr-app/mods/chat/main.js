@@ -495,6 +495,9 @@ export default class HerdrChat extends View {
     if (term && !this.hostPane()) this.keptAt = Date.now();
     const tab = (this.keptAt && Date.now() - this.keptAt < 8000 && !docTab ? null : label) || docTab;
     if (!term || !tab || this.placeFrom !== "doc" || !this.place || tab === this.place.tab) return false;
+    // The whole tab moved into another one (a drag to split): the host's pane is here with the chat's, only its
+    // label is behind (keepHostHidden relabels it). Restarting would cut a running turn.
+    if (this.hostPane()?.tab === this.place.tab) return false;
     if (this.healing && Date.now() - this.healing.at < 15000) return false;
     this.healed = (this.healed ?? 0) + 1;
     this.log(`host ${term.address} sits in tab ${tab}, not this chat's ${this.place.tab}: restarting it here on the same session`);

@@ -45,7 +45,7 @@ for (const [shape, rawInput] of [["direct", card], ["wrapped", { server_name: "c
     const m = new DevinMapper({ history: true, model: () => undefined });
     const events = [
       ...m.update({ sessionUpdate: "tool_call", toolCallId: "c1", title: "post_card", kind: "other", rawInput }),
-      ...m.update({ sessionUpdate: "tool_call_update", toolCallId: "c1", status: "completed", content: [{ type: "content", content: { type: "text", text: "card C1 posted" } }] }),
+      ...m.update({ sessionUpdate: "tool_call_update", toolCallId: "c1", status: "completed", content: [{ type: "content", content: { type: "text", text: shape === "wrapped" ? `{"text":"card C1 posted"}` : "card C1 posted" } }] }),
       ...m.settle(undefined),
     ];
     const t = new Timeline("/tmp", null, DEVIN_TOOLS);

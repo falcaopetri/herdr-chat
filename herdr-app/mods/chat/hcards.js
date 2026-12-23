@@ -54,7 +54,7 @@ export function missingCard(text) {
 // A post_card tool call (the MCP tool of bin/hc-cards-mcp.mjs) as a card: {id, kind, title, body, from, state} or null.
 // Known by its name, or else by what it carried and answered: Devin replays a reopened session's calls without their
 // tool name (it is only in the live `_meta`), so the name is then the ACP kind.
-const POSTED = /^card C\d+ posted\s*$/;
+const POSTED = /\bcard C\d+ posted\b/;
 function cardInput(it) {
   let a; try { a = JSON.parse(it.args || "{}"); } catch { return null; }
   a = a?.arguments ?? a; // an MCP call wrapped as {server_name, tool_name, arguments}

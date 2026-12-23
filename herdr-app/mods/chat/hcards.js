@@ -52,10 +52,18 @@ export function missingCard(text) {
 }
 
 // A post_card tool call (the MCP tool of bin/hc-cards-mcp.mjs) as a card: {id, kind, title, body, from, state} or null.
-export const isCardTool = (it) => it?.kind === "tool" && /(^|__)post_card$/.test(it.name ?? "");
-export function cardOfTool(it) {
+// Known by its name, or else by what it carried and answered: Devin replays a reopened session's calls without their
+// tool name (it is only in the live `_meta`), so the name is then the ACP kind.
+const POSTED = /^card C\d+ posted\s*$/;
+function cardInput(it) {
   let a; try { a = JSON.parse(it.args || "{}"); } catch { return null; }
-  if (!KINDS.includes(a.kind) || !a.title) return null;
+  a = a?.arguments ?? a; // an MCP call wrapped as {server_name, tool_name, arguments}
+  return KINDS.includes(a?.kind) && a.title ? a : null;
+}
+export const isCardTool = (it) => it?.kind === "tool" && (/(^|__)post_card$/.test(it.name ?? "") || (POSTED.test(it.output ?? "") && cardInput(it) !== null));
+export function cardOfTool(it) {
+  const a = cardInput(it);
+  if (!a) return null;
   const id = /card (C\d+)/.exec(it.output ?? "")?.[1] ?? `T${it.id.slice(-4)}`;
   return { type: "card", id, kind: a.kind, title: a.title, body: a.body ?? "", from: a.source ?? null, state: a.state ?? (a.kind === "decision" ? "open" : "info") };
 }

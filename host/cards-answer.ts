@@ -1,13 +1,20 @@
 // Conversation as cards: when the person's message quotes `[card C4] …`, the card's line in the cards JSONL
 // ($HC_CARDS_FILE, written by bin/hc-cards-mcp.mjs) goes from state "open" to "answered", so a side panel can show it.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { leavePanel } from "../bin/hc-cards-panel.mjs";
+import { closedCards } from "../herdr-app/mods/chat/hcards.js";
 
 /** Card ids a message answers, in order. */
 export const quotedCards = (text: string): string[] => [...text.matchAll(/\[card (C\d+)\]/g)].map((m) => m[1]!);
 
-/** Rewrites `file`: each open card in `ids` becomes answered. Returns the ids changed. Never throws (a cards file is optional). */
-export function markAnswered(file: string | undefined, ids: string[]): string[] {
-  if (!file || !ids.length || !existsSync(file)) return [];
+/**
+ * Rewrites `file`: each open card that the person's message `text` answers becomes answered and leaves the cards panel.
+ * A reply ending in "?" keeps its card open. Returns the ids changed. Never throws (a cards file is optional).
+ */
+export function markAnswered(file: string | undefined, text: string): string[] {
+  const quoted = quotedCards(text);
+  if (!file || !quoted.length || !existsSync(file)) return [];
+  const ids = closedCards(text, (id: string) => readCard(file, id)?.title ?? "");
   try {
     const changed: string[] = [];
     const lines = readFileSync(file, "utf8").split("\n").map((l) => {
@@ -18,6 +25,7 @@ export function markAnswered(file: string | undefined, ids: string[]): string[] 
       return l;
     });
     if (changed.length) writeFileSync(file, lines.join("\n"));
+    leavePanel(file, changed);
     return changed;
   } catch { return []; }
 }

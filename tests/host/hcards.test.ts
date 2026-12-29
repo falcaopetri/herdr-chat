@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cardList, missingCard, splitCards } from "../../herdr-app/mods/chat/hcards.js";
+import { cardList, closedCards, missingCard, splitCards } from "../../herdr-app/mods/chat/hcards.js";
 
 const A = `x\n<hc card="C1" kind="routine" title="t" from="t7">b</hc>\n<hc card="C4" kind="decision" title="Merge?">sim</hc>`;
 test("splitCards finds cards in order", () => {
@@ -29,4 +29,15 @@ test("a post_card tool call is a card and counts in cardList", () => {
   const l = cardList([tool]);
   assert.deepEqual([l[0]?.kind, l[0]?.state, l[0]?.from], ["decision", "open", "t5"]);
   assert.equal(isCardTool({ kind: "tool", name: "Bash" }), false);
+});
+
+test("a reply that ends in ? keeps the card open; the title's own ? does not count", () => {
+  const open = (text: string) => cardList([{ id: "a1", kind: "assistant", text: `<hc card="C4" kind="decision" title="Merge?">b</hc>` }, { id: "u1", kind: "user", text }]).find((c: any) => c.id === "C4")?.state;
+  assert.equal(open("[card C4] Merge?"), "answered");
+  assert.equal(open("> [card C4] Merge?\n\nsim"), "answered");
+  assert.equal(open("[card C4] Merge?\n\nqual branch?"), "open");
+  assert.equal(open("[card C4] Merge? qual branch?"), "open");
+  assert.deepEqual(closedCards("[card C1] A?\n[card C2] B?\n\nsim", (id: string) => (id === "C1" ? "A?" : "B?")), ["C1", "C2"]);
+  assert.deepEqual(closedCards("[card C1] A?\n[card C2] B?\n\nqual?", (id: string) => (id === "C1" ? "A?" : "B?")), []);
+  assert.deepEqual(closedCards("[card C1] A\n\nsim\n\n[card C2] B\n\ncomo assim?"), ["C1"]);
 });

@@ -4,6 +4,7 @@
 // No dependencies: newline-delimited JSON-RPC 2.0.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { toPanel } from "./hc-cards-panel.mjs";
 
 const FILE = process.env.HC_CARDS_FILE || "";
 const KINDS = ["routine", "fact", "decision", "result"];
@@ -30,6 +31,7 @@ export function postCard(a) {
   if (!a.title || typeof a.title !== "string") return { error: "title is required" };
   const card = { id: nextId(), kind: a.kind, title: a.title, body: a.body ?? "", source: a.source ?? null, state: a.state ?? (a.kind === "decision" ? "open" : "info"), at: Date.now() };
   appendFileSync(FILE, JSON.stringify(card) + "\n");
+  toPanel(FILE, card);
   return { card };
 }
 

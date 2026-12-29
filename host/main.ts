@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // herdr-chat-host: serve | run | tui-session | inspect | send | op | build
 import { cardsOn, cardsFileFor } from "./cards.ts";
-import { expandCardReply, markAnswered, quotedCards } from "./cards-answer.ts";
+import { expandCardReply, markAnswered } from "./cards-answer.ts";
+import { syncPanel } from "../bin/hc-cards-panel.mjs";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -105,6 +106,11 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
   const token = randomBytes(32).toString("hex");
   // Conversation as cards: this chat gets the post_card tool, the rule and a cards file (host/cards.ts).
   if (cardsOn(process.env, provider, role)) process.env.HC_CARDS_FILE ??= cardsFileFor(stateDir, chatId);
+  // The cards panel (when installed in this app): open decisions show there too, under this terminal.
+  if (process.env.HC_CARDS_FILE) {
+    process.env.HC_CARDS_APP_HOME = resolve(a.flags.get("app-home")?.[0] ?? appHomeOf(process.env, homedir()));
+    syncPanel(process.env.HC_CARDS_FILE);
+  }
   const adapter = createAdapter(provider, { cwd, args: a.after, log, ...(agentCommand ? { command: agentCommand } : {}) });
   log(`serve chat=${chatId} cwd=${cwd} session=${session ?? "-"} provider=${provider} cmd=${agentCommand ?? "(default)"} pid=${process.pid}`);
 
@@ -175,7 +181,7 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
     let text = typed;
     if (!from) {
       text = expandCardReply(typed, process.env.HC_CARDS_FILE);
-      markAnswered(process.env.HC_CARDS_FILE, quotedCards(text));
+      markAnswered(process.env.HC_CARDS_FILE, text);
     }
     chat.send({ text, source: "external", ...(from ? { from } : {}) }).catch((e) => term.line(`! ${e instanceof Error ? e.message : e}`));
   };

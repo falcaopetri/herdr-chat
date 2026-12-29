@@ -12,9 +12,9 @@ test("quotedCards finds [card Cn] ids", () => {
 test("markAnswered flips open cards in the file, only those quoted", () => {
   const f = join(mkdtempSync(join(tmpdir(), "cards-")), "c.jsonl");
   writeFileSync(f, [{ id: "C1", state: "open" }, { id: "C2", state: "open" }, { id: "C3", state: "info" }].map((x) => JSON.stringify(x)).join("\n") + "\n");
-  assert.deepEqual(markAnswered(f, ["C1", "C3"]), ["C1"]);
+  assert.deepEqual(markAnswered(f, "[card C1]\n\nsim\n[card C3]\n\nok"), ["C1"]);
   const st = readFileSync(f, "utf8").trim().split("\n").map((l) => JSON.parse(l).state);
   assert.deepEqual(st, ["answered", "open", "info"]);
-  assert.deepEqual(markAnswered(undefined, ["C1"]), []);
-  assert.deepEqual(markAnswered("/nonexistent/x", ["C1"]), []);
+  assert.deepEqual(markAnswered(undefined, "[card C1] sim"), []);
+  assert.deepEqual(markAnswered("/nonexistent/x", "[card C1] sim"), []);
 });

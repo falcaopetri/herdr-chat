@@ -29,12 +29,16 @@ export function cardsFileFor(stateDir: string, chat: string): string {
   return join(dir, `${chat}.jsonl`);
 }
 
+/** What the post_card server gets: the cards file, and where the cards panel is (bin/hc-cards-panel.mjs). */
+const serverEnv = (env: Env): Record<string, string> =>
+  Object.fromEntries(["HC_CARDS_FILE", "HC_CARDS_APP_HOME", "HC_TERMINAL_ID"].flatMap((k) => (env[k] ? [[k, env[k]!]] : [])));
+
 /** The claude flags of a cards chat: the MCP server, its tool allowed, the rule text. [] when off. */
 export function cardsArgs(env: Env): string[] {
   const file = env.HC_CARDS_FILE;
   if (!file) return [];
   const script = env.HERDR_CHAT_CARDS_MCP || CARDS_SERVER;
-  const cfg = { mcpServers: { cards: { command: process.execPath, args: [script], env: { HC_CARDS_FILE: file } } } };
+  const cfg = { mcpServers: { cards: { command: process.execPath, args: [script], env: serverEnv(env) } } };
   const rule = existsSync(CARDS_RULE) ? readFileSync(CARDS_RULE, "utf8") : "";
   return ["--mcp-config", JSON.stringify(cfg), "--allowedTools", "mcp__cards__post_card", ...(rule ? ["--append-system-prompt", rule] : [])];
 }
@@ -44,7 +48,7 @@ export function cardsAcpServers(env: Env): unknown[] {
   const file = env.HC_CARDS_FILE;
   if (!file) return [];
   const script = env.HERDR_CHAT_CARDS_MCP || CARDS_SERVER;
-  return [{ name: "cards", command: process.execPath, args: [script], env: [{ name: "HC_CARDS_FILE", value: file }] }];
+  return [{ name: "cards", command: process.execPath, args: [script], env: Object.entries(serverEnv(env)).map(([name, value]) => ({ name, value })) }];
 }
 
 /** Devin: `--agent-config <file>` carrying the rule text (its mcp_servers are not consumed by Devin yet, so the server goes by ACP). [] when off. */

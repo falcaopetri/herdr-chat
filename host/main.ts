@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // herdr-chat-host: serve | run | tui-session | inspect | send | op | build
 import { cardsOn, cardsFileFor } from "./cards.ts";
+import { expandCardReply, markAnswered, quotedCards } from "./cards-answer.ts";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -169,7 +170,13 @@ async function serve(a: Args, extra: { hint?: string; warning?: string | null } 
     toast: (level, text) => term.line(`${level === "info" ? "·" : "!"} ${text}`),
     bye: () => {},
   });
-  term.onSubmit = (text, from) => {
+  term.onSubmit = (typed, from) => {
+    // Typed by the person (no <hc from>): `C4 sim` answers card C4, and a reply that quotes a card closes it.
+    let text = typed;
+    if (!from) {
+      text = expandCardReply(typed, process.env.HC_CARDS_FILE);
+      markAnswered(process.env.HC_CARDS_FILE, quotedCards(text));
+    }
     chat.send({ text, source: "external", ...(from ? { from } : {}) }).catch((e) => term.line(`! ${e instanceof Error ? e.message : e}`));
   };
   term.onAbort = () => void chat.abort();

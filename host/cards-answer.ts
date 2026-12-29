@@ -21,3 +21,32 @@ export function markAnswered(file: string | undefined, ids: string[]): string[] 
     return changed;
   } catch { return []; }
 }
+
+type Card = { id?: string; kind?: string; title?: string; body?: string; state?: string };
+
+/** The card `id` of the cards file, or null (no file, no such card). Never throws. */
+export function readCard(file: string | undefined, id: string): Card | null {
+  if (!file || !existsSync(file)) return null;
+  try {
+    for (const l of readFileSync(file, "utf8").split("\n")) {
+      if (!l.trim()) continue;
+      try {
+        const c: Card = JSON.parse(l);
+        if (c.id === id) return c;
+      } catch {}
+    }
+  } catch {}
+  return null;
+}
+
+/**
+ * The short answer typed in the host's terminal (the phone has no Reply button): `C4 sim` → `[card C4] <title>`, then `sim`.
+ * Only when C4 is an open card of this chat; anything else is returned as it was.
+ */
+export function expandCardReply(text: string, file: string | undefined): string {
+  const m = /^\s*c(\d+)\b[\s:,.-]*([\s\S]*)$/i.exec(text);
+  if (!m || !m[2]!.trim()) return text;
+  const card = readCard(file, `C${m[1]}`);
+  if (card?.state !== "open") return text;
+  return `[card ${card.id}] ${card.title ?? ""}\n\n${m[2]!.trim()}`;
+}

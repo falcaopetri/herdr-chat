@@ -2,6 +2,8 @@
 // on stdin), and an append-only plain transcript for `hc read`.
 import type { Readable, Writable } from "node:stream";
 import type { WireItem } from "./timeline.ts";
+import { readCard } from "./cards-answer.ts";
+import { cardOfTool, isCardTool } from "../herdr-app/mods/chat/hcards.js";
 import { typedText } from "./skill.ts";
 
 export type TermState = "working" | "blocked" | "done" | "error" | "idle";
@@ -138,6 +140,42 @@ function partialSuffix(s: string, marker: string): number {
   return 0;
 }
 
+const CARD_KINDS: Record<string, string> = { routine: "Rotina", fact: "Fato", decision: "Decisão", result: "Resultado" };
+
+type ToolWire = Extract<WireItem, { kind: "tool" }>;
+
+/**
+ * A posted card as plain text: the official phone app shows only this terminal, so `post_card ✓` would lose it.
+ * The item's args are cut at 4 KB (broken JSON): then the card comes from the cards file, else from the fields
+ * that are whole in the cut args. null: print the tool's usual short line.
+ */
+function cardText(it: ToolWire, file = process.env.HC_CARDS_FILE): string | null {
+  const id = /card (C\d+)/.exec(it.output)?.[1];
+  if (!id) return null;
+  let card: { kind: string; title: string; body: string; state?: string } | null = cardOfTool(it);
+  if (!card) {
+    // The file is per chat: a session reopened in another chat has other cards under the same ids.
+    const saved = readCard(file, id);
+    const same = saved?.title && [saved.title, saved.body].some((s) => s && it.args.includes(JSON.stringify(s).slice(0, 200)));
+    // "answered" in the file means it was posted open: the print must not change when the person answers.
+    if (saved && same) card = { kind: saved.kind ?? "", title: saved.title!, body: saved.body ?? "", state: saved.state === "answered" ? "open" : saved.state };
+  }
+  if (!card) {
+    const field = (k: string): string | null => {
+      const m = new RegExp(`"${k}":\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(it.args);
+      try { return m ? JSON.parse(m[1]!) : null; } catch { return null; }
+    };
+    const kind = field("kind");
+    const title = field("title");
+    if (!kind || !title) return null;
+    card = { kind, title, body: field("body") ?? "(texto longo demais para o terminal: ver no desktop)", state: field("state") ?? (kind === "decision" ? "open" : "info") };
+  }
+  if (!CARD_KINDS[card.kind]) return null;
+  const hint = card.kind === "decision" && card.state === "open" ? `Para responder, digite: ${id} sua resposta` : "";
+  const text = [`── ${id} · ${CARD_KINDS[card.kind]} ──`, String(card.title), String(card.body).trim(), hint].filter(Boolean).join("\n");
+  return text.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
 export class Terminal {
   private out: Writable;
   private input: Readable | null;
@@ -238,6 +276,10 @@ export class Terminal {
         return null;
       case "tool":
         if (it.status === "pending" || it.status === "running") return null;
+        if (it.status === "done" && isCardTool(it)) {
+          const card = cardText(it);
+          if (card) return card;
+        }
         return `· ${it.title} ${it.status === "done" ? "✓" : "✗"}`;
       case "notice":
         return `${it.level === "info" ? "·" : "!"} ${it.text}`;

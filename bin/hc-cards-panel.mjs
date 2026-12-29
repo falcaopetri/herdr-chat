@@ -23,7 +23,7 @@ export function envelope(card, terminal, sid) {
   const answer = "q0-other";
   const components = [
     ...(card.body ? [{ id: "body", component: "Text", text: String(card.body) }] : []),
-    { id: answer, component: "TextField", label: "Resposta", placeholder: "Termine com ? para perguntar e manter o card aberto", variant: "shortText", value: { "@path": "/answers/0/other" } },
+    { id: answer, component: "TextField", label: "Resposta", placeholder: "Com ? no fim, o card continua aberto", variant: "shortText", value: { "@path": "/answers/0/other" } },
     { id: "submit-label", component: "Text", text: "Enviar" },
     { id: "submit", component: "Button", variant: "primary", child: "submit-label", action: { event: { name: "submit", context: { answers: { "@path": "/answers" } } } },
       "@checks": [{ condition: { "@call": "required", args: { value: { "@path": "/answers/0/other" } } }, message: "Escreva a resposta." }] },

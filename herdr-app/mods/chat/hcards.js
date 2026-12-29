@@ -31,7 +31,8 @@ export function closedCards(text, titleOf = (_id) => "") {
   let shared = "";
   for (let i = parts.length - 2; i >= 1; i -= 2) {
     const id = parts[i];
-    let reply = parts[i + 1].trim();
+    // The composer numbers several quotes ("Quote 2:", "General comment:"): a reply ends where the next part starts.
+    let reply = parts[i + 1].split(/\n\s*(?:Quote \d+|General comment):/)[0].trim();
     const title = String(titleOf(id) ?? "").trim();
     if (title && reply.startsWith(title)) reply = reply.slice(title.length);
     reply = reply.replace(/^[\s>]+|[\s>]+$/g, "");

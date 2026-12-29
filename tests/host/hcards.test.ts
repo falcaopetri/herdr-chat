@@ -41,3 +41,7 @@ test("a reply that ends in ? keeps the card open; the title's own ? does not cou
   assert.deepEqual(closedCards("[card C1] A?\n[card C2] B?\n\nqual?", (id: string) => (id === "C1" ? "A?" : "B?")), []);
   assert.deepEqual(closedCards("[card C1] A\n\nsim\n\n[card C2] B\n\ncomo assim?"), ["C1"]);
 });
+
+test("the composer's numbered quotes: a question under one quote keeps only that card", () => {
+  assert.deepEqual(closedCards("Quote 1:\n> [card C1] A\n\nqual?\n\nQuote 2:\n> [card C2] B\n\nsim"), ["C2"]);
+});

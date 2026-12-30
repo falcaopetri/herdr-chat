@@ -26,18 +26,21 @@ export const quoteOf = (card) => `[card ${card.id}] ${card.title}`.trim();
 // The card ids a message answers. A reply that ends in "?" asks back, so its card stays open. Each `[card C4] title`
 // starts that card's reply; a quote with nothing under it shares the next one's. `titleOf(id)`: the quoted title.
 export function closedCards(text, titleOf = (_id) => "") {
-  const parts = String(text ?? "").split(/\[card ([^\]]+)\]/);
+  // The composer puts what answers its uncommented quotes last, under "General comment:".
+  const [quoted, ...rest] = String(text ?? "").split(/\n\s*General comment:/);
+  const general = rest.join("\n").trim();
+  const parts = quoted.split(/\[card ([^\]]+)\]/);
   const out = [];
   let shared = "";
   for (let i = parts.length - 2; i >= 1; i -= 2) {
     const id = parts[i];
-    // The composer numbers several quotes ("Quote 2:", "General comment:"): a reply ends where the next part starts.
-    let reply = parts[i + 1].split(/\n\s*(?:Quote \d+|General comment):/)[0].trim();
+    // The composer numbers several quotes ("Quote 2:"): a reply ends where the next one starts.
+    let reply = parts[i + 1].split(/\n\s*Quote \d+:/)[0].trim();
     const title = String(titleOf(id) ?? "").trim();
     if (title && reply.startsWith(title)) reply = reply.slice(title.length);
     reply = reply.replace(/^[\s>]+|[\s>]+$/g, "");
     if (reply) shared = reply;
-    if (!shared.endsWith("?")) out.unshift(id);
+    if (!(reply || general || shared).endsWith("?")) out.unshift(id);
   }
   return out;
 }

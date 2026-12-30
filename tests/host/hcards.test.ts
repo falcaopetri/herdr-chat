@@ -45,3 +45,11 @@ test("a reply that ends in ? keeps the card open; the title's own ? does not cou
 test("the composer's numbered quotes: a question under one quote keeps only that card", () => {
   assert.deepEqual(closedCards("Quote 1:\n> [card C1] A\n\nqual?\n\nQuote 2:\n> [card C2] B\n\nsim"), ["C2"]);
 });
+
+test("the composer's general comment answers the quotes that have no comment of their own", () => {
+  const titles: Record<string, string> = { C1: "Merge?", C2: "B" };
+  const closed = (text: string) => closedCards(text, (id: string) => titles[id]);
+  assert.deepEqual(closed("Quote 1:\n> [card C1] Merge?\n\nGeneral comment:\nqual branch?"), []);
+  assert.deepEqual(closed("Quote 1:\n> [card C1] Merge?\n\nQuote 2:\n> [card C2] B\n\nsim\n\nGeneral comment:\nqual?"), ["C2"]);
+  assert.deepEqual(closed("Quote 1:\n> [card C1] Merge?\n\nGeneral comment:\nsim"), ["C1"]);
+});
